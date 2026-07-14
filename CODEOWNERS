@@ -1,0 +1,9 @@
+# Global defaults
+* @AGCO-AI-Platform-Engineering/ai-platform-admins
+
+# Domain ownership
+/modules/cloud/aws/ @AGCO-AI-Platform-Engineering/aws-platform
+/modules/cloud/azure/ @AGCO-AI-Platform-Engineering/azure-platform
+/modules/cloud/gcp/ @AGCO-AI-Platform-Engineering/gcp-platform
+/modules/kubernetes/ @AGCO-AI-Platform-Engineering/platform-runtime
+/docs/ @AGCO-AI-Platform-Engineering/platform-architecture

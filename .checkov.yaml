@@ -1,0 +1,6 @@
+quiet: true
+framework:
+  - terraform
+soft-fail: false
+skip-check:
+  - CKV_TF_1
