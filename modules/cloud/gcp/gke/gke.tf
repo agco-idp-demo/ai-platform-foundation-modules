@@ -23,15 +23,13 @@ resource "google_container_cluster" "gke_cluster" {
   cluster_autoscaling {
     enabled             = var.cluster_autoscaling.enable
     autoscaling_profile = var.cluster_autoscaling.autoscaling_profile
-    resource_limits {
-      resource_type = var.cpu_limits.type
-      minimum       = var.cpu_limits.min
-      maximum       = var.cpu_limits.max
-    }
-    resource_limits {
-      resource_type = var.memory_limits.type
-      minimum       = var.memory_limits.min
-      maximum       = var.memory_limits.max
+    dynamic "resource_limits" {
+      for_each = var.cluster_autoscaling.resource_limits
+      content {
+        resource_type = resource_limits.value.resource_type
+        minimum       = resource_limits.value.minimum
+        maximum       = resource_limits.value.maximum
+      }
     }
     auto_provisioning_defaults {
       service_account = var.service_account_email

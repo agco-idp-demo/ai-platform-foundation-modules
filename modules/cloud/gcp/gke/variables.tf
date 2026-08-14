@@ -19,29 +19,17 @@ variable "gke_cluster_name" {
 }
 
 variable "cluster_autoscaling" {
-  description = "Configuration for the GKE cluster autoscaling"
+  description = "Node auto-provisioning. Omit resource_limits to send none."
   type = object({
-    enable              = bool
-    autoscaling_profile = string
+    enable              = optional(bool, false)
+    autoscaling_profile = optional(string, "BALANCED")
+    resource_limits = optional(list(object({
+      resource_type = string
+      minimum       = number
+      maximum       = number
+    })), [])
   })
-}
-
-variable "cpu_limits" {
-  description = "Configuration for the GKE cluster cpu limits"
-  type = object({
-    type = string
-    min  = number
-    max  = number
-  })
-}
-
-variable "memory_limits" {
-  description = "Configuration for the GKE cluster memory limits"
-  type = object({
-    type = string
-    min  = number
-    max  = number
-  })
+  default = {}
 }
 
 variable "addons" {
