@@ -161,3 +161,79 @@ resource "google_container_node_pool" "stateful_pool" {
     max_unavailable = 0
   }
 }
+
+# GPU node pool — dedicated to GPU workloads.
+# Tainted to prevent non-GPU pods from landing here. Uses instances for cost savings.
+resource "google_container_node_pool" "gpu_pool" {
+  for_each = var.node_pool
+
+  name     = "${var.gke_cluster_name}-${each.key}"
+  cluster  = google_container_cluster.gke_cluster.name
+  location = var.region
+
+  node_locations = each.value.node_locations
+
+  autoscaling {
+    min_node_count  = each.value.autoscaling.min_node_count
+    max_node_count  = each.value.autoscaling.max_node_count
+    location_policy = each.value.autoscaling.location_policy
+  }
+
+  node_config {
+    spot         = each.value.node_config.spot
+    machine_type = each.value.node_config.machine_type
+    disk_size_gb = each.value.node_config.disk_size_gb
+    disk_type    = each.value.node_config.disk_type
+
+    labels = {
+      node_role       = "api"
+      env             = var.environment
+      "workload-type" = "gpu"
+    }
+
+    taint {
+      key    = "nvidia.com/gpu"
+      value  = "present"
+      effect = "NO_SCHEDULE"
+    }
+
+    workload_metadata_config {
+      mode = "GKE_METADATA"
+    }
+
+    shielded_instance_config {
+      enable_secure_boot          = true
+      enable_integrity_monitoring = true
+    }
+
+    service_account = var.service_account_email
+    oauth_scopes = [
+      "https://www.googleapis.com/auth/cloud-platform"
+    ]
+
+    guest_accelerator {
+      type  = each.value.guest_accelerator.type
+      count = each.value.guest_accelerator.count
+
+      gpu_driver_installation_config {
+        gpu_driver_version = each.value.gpu_driver_installation_config.gpu_driver_version
+      }
+    }
+  }
+
+  management {
+    auto_repair  = true
+    auto_upgrade = true
+  }
+
+  upgrade_settings {
+    max_surge       = 1
+    max_unavailable = 0
+  }
+
+  lifecycle {
+    ignore_changes = [
+      node_config[0].labels,
+    ]
+  }
+}
