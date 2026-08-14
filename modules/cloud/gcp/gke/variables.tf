@@ -155,3 +155,54 @@ variable "gke_network_tags" {
   type        = list(string)
   default     = []
 }
+
+# GPU Node Pool Variables
+variable "node_pool" {
+  description = "Map of node pools to be created in the GKE cluster"
+  type        = map(any)
+  default = {
+    l4-gpu = {
+      node_locations = ["europe-west3-b"]
+      autoscaling = {
+        min_node_count  = 0
+        max_node_count  = 3
+        location_policy = "ANY"
+      }
+      node_config = {
+        disk_size_gb = 100
+        disk_type    = "pd-ssd"
+        spot         = false
+        machine_type = "g2-standard-8"
+      }
+      guest_accelerator = {
+        type  = "nvidia-l4"
+        count = 1
+      }
+      gpu_driver_installation_config = {
+        gpu_driver_version = "LATEST"
+      }
+    },
+    t4-gpu = {
+      node_locations = ["europe-west3-b"]
+      autoscaling = {
+        min_node_count  = 0
+        max_node_count  = 3
+        location_policy = "ANY"
+      }
+      node_config = {
+        disk_size_gb = 100
+        disk_type    = "pd-ssd"
+        spot         = false
+        machine_type = "n1-standard-8"
+      }
+      guest_accelerator = {
+        type  = "nvidia-tesla-t4"
+        count = 1
+      }
+      gpu_driver_installation_config = {
+        gpu_driver_version = "LATEST"
+      }
+    }
+  }
+}
+
