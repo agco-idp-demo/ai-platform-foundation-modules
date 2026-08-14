@@ -44,15 +44,13 @@ variable "memory_limits" {
   })
 }
 
-variable "is_hpa_disabled" {
-  description = "Disable HPA"
-  type        = bool
-}
-
-variable "is_filestore_csi_driver_enabled" {
-  description = "Enable Filestore CSI Driver"
-  type        = bool
-  default     = true
+variable "addons" {
+  description = "GKE addons to enable. All fields default to on."
+  type = object({
+    horizontal_pod_autoscaling = optional(bool, true)
+    filestore_csi_driver       = optional(bool, true)
+  })
+  default = {}
 }
 
 variable "network_name" {
@@ -93,6 +91,12 @@ variable "monitoring_component_config" {
 variable "secondary_range_name" {
   type        = string
   description = "Name of secondary IP range"
+}
+
+variable "enable_managed_prometheus" {
+  description = "Enable managed Prometheus"
+  type        = bool
+  default     = true
 }
 
 variable "node_pool" {

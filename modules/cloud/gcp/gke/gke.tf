@@ -53,7 +53,7 @@ resource "google_container_cluster" "gke_cluster" {
   monitoring_config {
     enable_components = var.monitoring_component_config
     managed_prometheus {
-      enabled = true
+      enabled = var.enable_managed_prometheus
     }
   }
 
@@ -65,10 +65,10 @@ resource "google_container_cluster" "gke_cluster" {
 
   addons_config {
     horizontal_pod_autoscaling {
-      disabled = var.is_hpa_disabled
+      disabled = !var.addons.horizontal_pod_autoscaling
     }
     gcp_filestore_csi_driver_config {
-      enabled = var.is_filestore_csi_driver_enabled
+      enabled = var.addons.filestore_csi_driver
     }
   }
 
