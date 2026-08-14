@@ -1,0 +1,90 @@
+###############################################
+#  GKE Private Cluster
+###############################################
+
+resource "google_container_cluster" "gke_cluster" {
+  name     = var.gke_cluster_name
+  location = var.region
+  project  = var.project
+
+  # Delete the default node pool immediately — custom node pools are defined in nodepools.tf
+  remove_default_node_pool = true
+  initial_node_count       = 1
+
+  network    = var.network_name
+  subnetwork = var.subnet_name
+
+  # Enables Workload Identity — allows pods to authenticate to GCP APIs without service account keys
+  workload_identity_config {
+    workload_pool = "${var.project}.svc.id.goog"
+  }
+
+  # Node auto-provisioning (cluster autoscaler) — disabled in dev, can be enabled for prod
+  cluster_autoscaling {
+    enabled             = var.cluster_autoscaling.enable
+    autoscaling_profile = var.cluster_autoscaling.autoscaling_profile
+    resource_limits {
+      resource_type = var.cpu_limits.type
+      minimum       = var.cpu_limits.min
+      maximum       = var.cpu_limits.max
+    }
+    resource_limits {
+      resource_type = var.memory_limits.type
+      minimum       = var.memory_limits.min
+      maximum       = var.memory_limits.max
+    }
+    auto_provisioning_defaults {
+      service_account = var.service_account_email
+      oauth_scopes = [
+        "https://www.googleapis.com/auth/cloud-platform"
+      ]
+    }
+  }
+
+  # Secondary IP range for pods — required for Shared VPC deployments
+  ip_allocation_policy {
+    cluster_secondary_range_name = var.secondary_range_name
+  }
+
+  logging_config {
+    enable_components = ["SYSTEM_COMPONENTS", "WORKLOADS"]
+  }
+
+  monitoring_config {
+    enable_components = ["SYSTEM_COMPONENTS"]
+    managed_prometheus {
+      enabled = true
+    }
+  }
+
+  # Nodes have private IPs only; control plane endpoint is public (accessible via authorized networks)
+  private_cluster_config {
+    enable_private_nodes    = var.enable_private_nodes
+    enable_private_endpoint = var.enable_private_endpoint
+  }
+
+  addons_config {
+    horizontal_pod_autoscaling {
+      disabled = var.is_hpa_disabled
+    }
+    gcp_filestore_csi_driver_config {
+      enabled = var.is_filestore_csi_driver_enabled
+    }
+  }
+
+  # Service account for the transient default node pool created during cluster
+  # provisioning (removed immediately via remove_default_node_pool). Without this,
+  # GKE falls back to the Compute Engine default SA, which is disabled in prd.
+  node_config {
+    service_account = var.service_account_email
+    oauth_scopes = [
+      "https://www.googleapis.com/auth/cloud-platform"
+    ]
+  }
+
+  # node_config only matters at create time (the default node pool is removed).
+  # Ignore post-create changes so existing clusters are not force-recreated.
+  lifecycle {
+    ignore_changes = [node_config]
+  }
+}
