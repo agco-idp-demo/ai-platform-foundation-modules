@@ -60,12 +60,12 @@ variable "is_filestore_csi_driver_enabled" {
   default     = true
 }
 
-variable "node_count" {
+/* variable "node_count" {
   description = "Initial number of nodes to be created on the GKE cluster"
   type        = number
-}
+} */
 
-variable "min_node_count" {
+/* variable "min_node_count" {
   description = "Min number of nodes to be created on the GKE cluster"
   type        = number
   default     = 1
@@ -80,7 +80,7 @@ variable "max_node_count" {
 variable "gke_disk_size" {
   description = "Disk size for the gke cluster"
   type        = number
-}
+} */
 
 variable "network_name" {
   description = "Self link of the Shared VPC"
