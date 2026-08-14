@@ -142,6 +142,12 @@ variable "release_channel" {
   default     = null
 }
 
+variable "deletion_protection" {
+  description = "When true, terraform destroy on this cluster fails. Terraform-side guard only; GKE has no equivalent API field."
+  type        = bool
+  default     = true
+}
+
 variable "maintenance_policy" {
   description = <<-EOT
     When GKE may run automatic maintenance. Set either daily_maintenance_window or

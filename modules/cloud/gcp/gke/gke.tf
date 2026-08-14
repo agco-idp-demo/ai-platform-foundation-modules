@@ -130,6 +130,8 @@ resource "google_container_cluster" "gke_cluster" {
     }
   }
 
+  deletion_protection = var.deletion_protection
+
   # Service account for the transient default node pool created during cluster
   # provisioning (removed immediately via remove_default_node_pool). Without this,
   # GKE falls back to the Compute Engine default SA, which is disabled in prd.
