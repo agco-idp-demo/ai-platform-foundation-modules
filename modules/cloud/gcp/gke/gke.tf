@@ -14,6 +14,8 @@ resource "google_container_cluster" "gke_cluster" {
   network    = var.network_name
   subnetwork = var.subnet_name
 
+  datapath_provider = var.datapath_provider
+
   # Enables Workload Identity — allows pods to authenticate to GCP APIs without service account keys
   workload_identity_config {
     workload_pool = "${var.project}.svc.id.goog"
@@ -56,10 +58,27 @@ resource "google_container_cluster" "gke_cluster" {
     }
   }
 
-  # Nodes have private IPs only; control plane endpoint is public (accessible via authorized networks)
+  # Nodes have private IPs only. The control plane endpoint is public unless
+  # enable_private_endpoint is set; access to it is unrestricted unless
+  # master_authorized_networks is populated.
   private_cluster_config {
     enable_private_nodes    = var.enable_private_nodes
     enable_private_endpoint = var.enable_private_endpoint
+  }
+
+  dynamic "master_authorized_networks_config" {
+    for_each = length(var.master_authorized_networks) > 0 ? [1] : []
+    content {
+      gcp_public_cidrs_access_enabled = var.gcp_public_cidrs_access_enabled
+
+      dynamic "cidr_blocks" {
+        for_each = var.master_authorized_networks
+        content {
+          cidr_block   = cidr_blocks.value.cidr_block
+          display_name = cidr_blocks.value.display_name
+        }
+      }
+    }
   }
 
   addons_config {
@@ -68,6 +87,17 @@ resource "google_container_cluster" "gke_cluster" {
     }
     gcp_filestore_csi_driver_config {
       enabled = var.addons.filestore_csi_driver
+    }
+    network_policy_config {
+      disabled = !var.addons.network_policy
+    }
+  }
+
+  dynamic "network_policy" {
+    for_each = var.network_policy_enabled ? [1] : []
+    content {
+      enabled  = true
+      provider = var.network_policy_provider
     }
   }
 

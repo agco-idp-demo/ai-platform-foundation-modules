@@ -39,10 +39,11 @@ variable "services_secondary_range_name" {
 }
 
 variable "addons" {
-  description = "GKE addons to enable. All fields default to on."
+  description = "GKE addons to enable."
   type = object({
     horizontal_pod_autoscaling = optional(bool, true)
     filestore_csi_driver       = optional(bool, true)
+    network_policy             = optional(bool, false)
   })
   default = {}
 }
@@ -91,6 +92,48 @@ variable "enable_managed_prometheus" {
   description = "Enable managed Prometheus"
   type        = bool
   default     = true
+}
+
+variable "master_authorized_networks" {
+  description = <<-EOT
+    CIDR blocks allowed to reach the cluster control plane. An empty list emits no
+    master_authorized_networks_config block, which leaves the endpoint reachable from
+    any address. Populating this will lock out any CI runner whose egress IP is not
+    listed — see README before setting it.
+  EOT
+  type = list(object({
+    cidr_block   = string
+    display_name = optional(string)
+  }))
+  default = []
+}
+
+variable "gcp_public_cidrs_access_enabled" {
+  description = "Allow Google Cloud public IP ranges to reach the control plane. Only read when master_authorized_networks is non-empty."
+  type        = bool
+  default     = null
+}
+
+variable "network_policy_enabled" {
+  description = "Enable NetworkPolicy enforcement. Requires addons.network_policy = true. Enabling this rolls every node pool."
+  type        = bool
+  default     = false
+}
+
+variable "network_policy_provider" {
+  description = "NetworkPolicy provider. Only read when network_policy_enabled is true."
+  type        = string
+  default     = "CALICO"
+}
+
+variable "datapath_provider" {
+  description = <<-EOT
+    Datapath: ADVANCED_DATAPATH for Dataplane V2 (NetworkPolicy built in, do not also set
+    network_policy_enabled), or LEGACY_DATAPATH. Null uses the GKE default.
+    WARNING: changing this on an existing cluster forces the cluster to be recreated.
+  EOT
+  type        = string
+  default     = null
 }
 
 variable "node_pool" {
