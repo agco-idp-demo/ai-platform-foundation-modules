@@ -18,10 +18,10 @@ variable "gke_cluster_name" {
   type        = string
 }
 
-variable "gke_instance_type" {
+/* variable "gke_instance_type" {
   description = "Type of instance using which GKE nodes will be created"
   type        = string
-}
+} */
 
 variable "cluster_autoscaling" {
   description = "Configuration for the GKE cluster autoscaling"
