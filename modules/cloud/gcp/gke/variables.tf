@@ -73,14 +73,14 @@ variable "service_account_email" {
 
 variable "logging_component_config" {
   description = "Logging component config for GKE cluster"
-  type = list(string)
-  default = ["SYSTEM_COMPONENTS", "WORKLOADS"]
+  type        = list(string)
+  default     = ["SYSTEM_COMPONENTS", "WORKLOADS"]
 }
 
 variable "monitoring_component_config" {
   description = "Monitoring component config for GKE cluster"
-  type = list(string)
-  default = ["SYSTEM_COMPONENTS"]
+  type        = list(string)
+  default     = ["SYSTEM_COMPONENTS"]
 }
 
 variable "secondary_range_name" {
@@ -134,6 +134,37 @@ variable "datapath_provider" {
   EOT
   type        = string
   default     = null
+}
+
+variable "release_channel" {
+  description = "GKE release channel: RAPID, REGULAR, or STABLE. Null omits the block, leaving the cluster's channel as-is."
+  type        = string
+  default     = null
+}
+
+variable "maintenance_policy" {
+  description = <<-EOT
+    When GKE may run automatic maintenance. Set either daily_maintenance_window or
+    recurring_window, not both. Times are RFC3339/UTC; recurrence is an RFC5545 RRULE.
+    Null means no window — GKE may run maintenance at any time.
+  EOT
+  type = object({
+    daily_maintenance_window = optional(object({
+      start_time = string
+    }))
+    recurring_window = optional(object({
+      start_time = string
+      end_time   = string
+      recurrence = string
+    }))
+  })
+  default = null
+}
+
+variable "resource_labels" {
+  description = "Labels applied to the cluster resource."
+  type        = map(string)
+  default     = {}
 }
 
 variable "node_pool" {

@@ -15,6 +15,7 @@ resource "google_container_cluster" "gke_cluster" {
   subnetwork = var.subnet_name
 
   datapath_provider = var.datapath_provider
+  resource_labels   = var.resource_labels
 
   # Enables Workload Identity — allows pods to authenticate to GCP APIs without service account keys
   workload_identity_config {
@@ -66,6 +67,13 @@ resource "google_container_cluster" "gke_cluster" {
     enable_private_endpoint = var.enable_private_endpoint
   }
 
+  dynamic "release_channel" {
+    for_each = var.release_channel == null ? [] : [var.release_channel]
+    content {
+      channel = release_channel.value
+    }
+  }
+
   dynamic "master_authorized_networks_config" {
     for_each = length(var.master_authorized_networks) > 0 ? [1] : []
     content {
@@ -98,6 +106,27 @@ resource "google_container_cluster" "gke_cluster" {
     content {
       enabled  = true
       provider = var.network_policy_provider
+    }
+  }
+
+  dynamic "maintenance_policy" {
+    for_each = var.maintenance_policy == null ? [] : [var.maintenance_policy]
+    content {
+      dynamic "daily_maintenance_window" {
+        for_each = maintenance_policy.value.daily_maintenance_window == null ? [] : [maintenance_policy.value.daily_maintenance_window]
+        content {
+          start_time = daily_maintenance_window.value.start_time
+        }
+      }
+
+      dynamic "recurring_window" {
+        for_each = maintenance_policy.value.recurring_window == null ? [] : [maintenance_policy.value.recurring_window]
+        content {
+          start_time = recurring_window.value.start_time
+          end_time   = recurring_window.value.end_time
+          recurrence = recurring_window.value.recurrence
+        }
+      }
     }
   }
 
