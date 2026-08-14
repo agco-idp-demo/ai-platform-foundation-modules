@@ -110,6 +110,18 @@ variable "service_account_email" {
   type        = string
 }
 
+variable "logging_component_config" {
+  description = "Logging component config for GKE cluster"
+  type = list(string)
+  default = ["SYSTEM_COMPONENTS", "WORKLOADS"]
+}
+
+variable "monitoring_component_config" {
+  description = "Monitoring component config for GKE cluster"
+  type = list(string)
+  default = ["SYSTEM_COMPONENTS"]
+}
+
 ############### System Nodepool Variables ###############
 
 variable "system_pool_node_count" {
@@ -157,10 +169,10 @@ variable "gke_network_tags" {
 }
 
 # GPU Node Pool Variables
-variable "node_pool" {
+/* variable "node_pool" {
   description = "Map of node pools to be created in the GKE cluster"
-  type        = map(any)
-  default = {
+  type        = map(any) */
+  /* default = {
     l4-gpu = {
       node_locations = ["europe-west3-b"]
       autoscaling = {
@@ -203,6 +215,61 @@ variable "node_pool" {
         gpu_driver_version = "LATEST"
       }
     }
-  }
+  } */
+#}
+
+variable "node_pool" {
+  description = "Node pools to create. The map key becomes the pool name suffix."
+  type = map(object({
+    node_count           = optional(number)
+    node_locations       = optional(list(string))
+    enable_private_nodes = optional(bool)
+
+    autoscaling = optional(object({
+      min_node_count       = optional(number)
+      max_node_count       = optional(number)
+      total_min_node_count = optional(number)
+      total_max_node_count = optional(number)
+      location_policy      = optional(string)
+    }))
+
+    management = optional(object({
+      auto_repair  = optional(bool, true)
+      auto_upgrade = optional(bool, true)
+    }), {})
+
+    upgrade_settings = optional(object({
+      max_surge       = optional(number, 1)
+      max_unavailable = optional(number, 0)
+    }), {})
+
+    node_config = object({
+      machine_type    = string
+      disk_size_gb    = optional(number)
+      disk_type       = optional(string)
+      image_type      = optional(string)
+      spot            = optional(bool)
+      labels          = optional(map(string), {})
+      tags            = optional(list(string), [])
+      service_account = optional(string)
+      oauth_scopes    = optional(list(string), ["https://www.googleapis.com/auth/cloud-platform"])
+
+      workload_metadata_mode      = optional(string, "GKE_METADATA")
+      enable_secure_boot          = optional(bool, true)
+      enable_integrity_monitoring = optional(bool, true)
+
+      taints = optional(list(object({
+        key    = string
+        value  = string
+        effect = string
+      })), [])
+
+      guest_accelerator = optional(object({
+        type               = string
+        count              = number
+        gpu_driver_version = optional(string, "LATEST")
+      }))
+    })
+  }))
 }
 

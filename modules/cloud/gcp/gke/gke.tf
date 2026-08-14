@@ -47,11 +47,11 @@ resource "google_container_cluster" "gke_cluster" {
   }
 
   logging_config {
-    enable_components = ["SYSTEM_COMPONENTS", "WORKLOADS"]
+    enable_components = var.logging_component_config
   }
 
   monitoring_config {
-    enable_components = ["SYSTEM_COMPONENTS"]
+    enable_components = var.monitoring_component_config
     managed_prometheus {
       enabled = true
     }
