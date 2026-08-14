@@ -32,6 +32,12 @@ variable "cluster_autoscaling" {
   default = {}
 }
 
+variable "services_secondary_range_name" {
+  description = "Name of the subnet secondary IP range for Services. Null lets GKE manage the range."
+  type        = string
+  default     = null
+}
+
 variable "addons" {
   description = "GKE addons to enable. All fields default to on."
   type = object({

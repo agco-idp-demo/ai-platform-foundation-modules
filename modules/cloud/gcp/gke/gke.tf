@@ -41,7 +41,8 @@ resource "google_container_cluster" "gke_cluster" {
 
   # Secondary IP range for pods — required for Shared VPC deployments
   ip_allocation_policy {
-    cluster_secondary_range_name = var.secondary_range_name
+    cluster_secondary_range_name  = var.secondary_range_name
+    services_secondary_range_name = var.services_secondary_range_name
   }
 
   logging_config {
