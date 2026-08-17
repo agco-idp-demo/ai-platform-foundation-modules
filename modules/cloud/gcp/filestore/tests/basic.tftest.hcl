@@ -56,7 +56,7 @@ run "defaults" {
   }
 
   assert {
-    condition     = google_filestore_instance.filestore.networks[0].connect_mode == "PRIVATE_SERVICE_CONNECT"
+    condition     = google_filestore_instance.filestore.networks[0].connect_mode == "PRIVATE_SERVICE_ACCESS"
     error_message = "filestore_network_mode default changed."
   }
 
@@ -66,10 +66,10 @@ run "defaults" {
   }
 }
 
-# The values dev actually uses, which differ from the module defaults. BASIC_HDD with
-# PRIVATE_SERVICE_ACCESS is a valid combination; the defaults above (STANDARD +
-# PRIVATE_SERVICE_CONNECT) are not, because PSC needs a modern tier and a
-# reserved_ip_range the module does not expose.
+# The values dev actually uses. BASIC_HDD is the explicit spelling of the default STANDARD,
+# and the network mode matches the default, so this run covers the pass-through rather than a
+# different pairing. PRIVATE_SERVICE_CONNECT is deliberately not exercised: it needs a modern
+# tier and a reserved_ip_range the module does not expose, so it would fail at the API.
 run "overrides_flow_through" {
   command = plan
 

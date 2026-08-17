@@ -46,16 +46,18 @@ module "filestore" {
 | `filestore_tier` | string | `"STANDARD"` | `BASIC_HDD`, `BASIC_SSD`, `ZONAL`, `REGIONAL`, `ENTERPRISE`. `STANDARD` and `PREMIUM` are legacy aliases for `BASIC_HDD` and `BASIC_SSD`. Tier sets the **performance floor and the minimum capacity** — `BASIC_HDD` is throughput-limited and a poor fit for media- or image-heavy read patterns; `BASIC_SSD` or `ZONAL` cost more and are considerably faster. Force-new. |
 | `filestore_capacity_gb` | number | `1024` | Share size in GB. Each tier has its own minimum (1024 for `BASIC_HDD`, 2560 for `BASIC_SSD`). Capacity can be increased in place but never decreased. On the basic tiers, **throughput scales with capacity** — a larger share is faster. |
 | `filestore_share_name` | string | `"shared"` | NFS share name. Appears in the CSI `volume_handle` as `modeInstance/<location>/<instance>/<share>`, so **changing it breaks any existing PersistentVolume** that references it. Force-new. |
-| `filestore_network_mode` | string | `"PRIVATE_SERVICE_CONNECT"` | `DIRECT_PEERING`, `PRIVATE_SERVICE_ACCESS`, or `PRIVATE_SERVICE_CONNECT`. See the warning below. Force-new. |
+| `filestore_network_mode` | string | `"PRIVATE_SERVICE_ACCESS"` | `DIRECT_PEERING`, `PRIVATE_SERVICE_ACCESS`, or `PRIVATE_SERVICE_CONNECT`. See the warning below. Force-new. |
 
-## ⚠️ The default tier and network mode are not a working combination
+## ⚠️ Tier and network mode must be compatible
 
-`STANDARD` (= `BASIC_HDD`) with `PRIVATE_SERVICE_CONNECT` passes `terraform validate` and then
-**fails at the API**. PSC requires a modern tier and a service-connection policy or a
-`reserved_ip_range`, which this module does not expose. The basic tiers need
-`PRIVATE_SERVICE_ACCESS` or `DIRECT_PEERING`.
+The defaults — `STANDARD` (= `BASIC_HDD`) with `PRIVATE_SERVICE_ACCESS` — are a valid pairing.
+Not every combination is.
 
-Always set both explicitly. Known-good pairings:
+`PRIVATE_SERVICE_CONNECT` is the one to watch: with a basic tier it passes `terraform validate`
+and then **fails at the API**. PSC requires a modern tier and a service-connection policy or a
+`reserved_ip_range`, which this module does not expose.
+
+Set both explicitly rather than relying on the defaults. Known-good pairings:
 
 | Tier | Network mode |
 |---|---|

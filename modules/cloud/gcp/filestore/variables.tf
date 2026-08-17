@@ -45,5 +45,5 @@ variable "filestore_share_name" {
 variable "filestore_network_mode" {
   description = "Network mode of the Filestore instance"
   type        = string
-  default     = "PRIVATE_SERVICE_CONNECT"
+  default     = "PRIVATE_SERVICE_ACCESS"
 }
