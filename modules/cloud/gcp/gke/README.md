@@ -1,8 +1,12 @@
 # GCP GKE Cluster
 
 Creates a GKE cluster and any number of node pools. Node pools are entirely
-caller-defined: the module ships none, imposes no naming or labelling convention, and
-every cluster feature is opt-in with defaults that match GKE's own behaviour.
+caller-defined: the module ships none and imposes no naming or labelling convention.
+
+Cluster features are exposed as variables and mostly default to GKE's own behaviour, with
+three deliberate exceptions that default to enabled: `addons.horizontal_pod_autoscaling`,
+`addons.filestore_csi_driver`, and `enable_managed_prometheus`. Managed Prometheus is
+billed per sample ingested — set it to `false` if you do not want that.
 
 ## What it creates
 
