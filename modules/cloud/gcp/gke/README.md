@@ -152,7 +152,7 @@ Two mutually exclusive counting styles — **do not mix them**, GKE rejects it a
 | `spot` | bool | `null` | `true` uses Spot VMs — much cheaper, **preemptible at any time**. Never use for stateful workloads. Prefer this over the legacy `preemptible` field, which this module does not expose. |
 | `labels` | map(string) | `{}` | Kubernetes node labels, merged with `{ env = var.environment }` which the module always applies. This is what workloads select on via `nodeSelector`. **Updatable in place.** |
 | `tags` | list(string) | `[]` | GCE **network** tags, used by VPC firewall rules. Not Kubernetes labels, not GCP resource labels. |
-| `metadata` | map(string) | `{}` | GCE instance metadata. GKE adds `disable-legacy-endpoints = "true"` itself. |
+| `metadata` | map(string) | `null` | GCE instance metadata. Omitted → GKE manages the map alone. If you set it, you must include `disable-legacy-endpoints = "true"` yourself, or GKE's own entry will be overwritten. |
 | `service_account` | string | `null` | Per-pool override. Omitted → `var.service_account_email`. Use a dedicated SA, never the Compute Engine default. |
 | `oauth_scopes` | list(string) | `["https://www.googleapis.com/auth/cloud-platform"]` | Scope breadth is intentional; least privilege is enforced through IAM on the node service account, not through scopes. |
 | `taints` | list(object) | `[]` | Repels pods that lack a matching toleration. Empty list → no taint block. See below. |

@@ -206,6 +206,7 @@ variable "node_pool" {
       spot            = optional(bool)
       labels          = optional(map(string), {})
       tags            = optional(list(string), [])
+      metadata        = optional(map(string))
       service_account = optional(string)
       oauth_scopes    = optional(list(string), ["https://www.googleapis.com/auth/cloud-platform"])
 

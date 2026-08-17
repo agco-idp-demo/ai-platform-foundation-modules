@@ -32,6 +32,7 @@ resource "google_container_node_pool" "node_pool" {
     image_type   = each.value.node_config.image_type
     spot         = each.value.node_config.spot
     tags         = each.value.node_config.tags
+    metadata     = each.value.node_config.metadata
 
     labels = merge({ env = var.environment }, each.value.node_config.labels)
 
