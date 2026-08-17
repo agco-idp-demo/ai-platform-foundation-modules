@@ -1,10 +1,11 @@
-# Three node pools with dedicated roles:
-#   system_pool   — runs Kubernetes system components (kube-system pods)
-#   api_node_pool — runs Fiftyone Teams application pods, autoscaled
-#   stateful_pool — runs MongoDB; uses pd-ssd and is tainted to prevent other workloads
-
-# System node pool — dedicated to kube-system and cluster management pods.
-# Tainted so only pods with the matching toleration are scheduled here.
+# One google_container_node_pool per entry in var.node_pool. Roles, labels, taints and
+# accelerators are entirely caller-defined; the module adds only the env label.
+#
+# Pool names are "${gke_cluster_name}-${map key}". GKE cannot rename a node pool in place,
+# so changing a map key destroys and recreates that pool.
+#
+# ignore_changes cannot vary per for_each key, so the node_count rule below applies to every
+# pool. That is required by the autoscaled pools, whose node_count GKE owns.
 resource "google_container_node_pool" "node_pool" {
   for_each = var.node_pool
 
