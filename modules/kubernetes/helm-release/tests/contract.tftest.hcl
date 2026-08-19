@@ -1,5 +1,5 @@
 run "helm_input_contract" {
-  command = validate
+  command = plan
 
   variables {
     create        = false
