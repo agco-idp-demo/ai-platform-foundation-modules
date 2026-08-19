@@ -1,88 +1,64 @@
-# terraform-google-secret-manager
+Copyright 2022 Google LLC
 
-This modules makes it easy to create Google Secret Manager secrets. If enabled it can enable the use of KMS keys for encrypting the secrets. Also if rotation is enabled and pubsub topics are passed in, then notification about secret rotation are sent to the pubsub topics.
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
 
-## Usage
+     http://www.apache.org/licenses/LICENSE-2.0
 
-Basic usage of this module is as follows:
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
 
-```hcl
-module "secret-manager" {
-  source     = "./modules/secret-manager"
-  project_id = var.project_id
-  secrets = [
-    {
-      name                     = "secret-1"
-      secret_data              = "secret information"
-    },
-  ]
-}
-```
+## Requirements
 
+| Name | Version |
+|------|---------|
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.3 |
+| <a name="requirement_google"></a> [google](#requirement\_google) | >= 4.83.0, < 8 |
+| <a name="requirement_google-beta"></a> [google-beta](#requirement\_google-beta) | >= 4.83.0, < 8 |
 
+## Providers
 
-<!-- BEGINNING OF PRE-COMMIT-TERRAFORM DOCS HOOK -->
+| Name | Version |
+|------|---------|
+| <a name="provider_google"></a> [google](#provider\_google) | >= 4.83.0, < 8 |
+| <a name="provider_google-beta"></a> [google-beta](#provider\_google-beta) | >= 4.83.0, < 8 |
+
+## Modules
+
+No modules.
+
+## Resources
+
+| Name | Type |
+|------|------|
+| [google-beta_google_project_service_identity.secretmanager_identity](https://registry.terraform.io/providers/hashicorp/google-beta/latest/docs/resources/google_project_service_identity) | resource |
+| [google_kms_crypto_key_iam_member.sm_sa_encrypter_decrypter](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/kms_crypto_key_iam_member) | resource |
+| [google_pubsub_topic_iam_member.sm_sa_publisher](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/pubsub_topic_iam_member) | resource |
+| [google_secret_manager_secret.secrets](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/secret_manager_secret) | resource |
+| [google_secret_manager_secret_iam_binding.binding](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/secret_manager_secret_iam_binding) | resource |
+| [google_secret_manager_secret_version.secret-version](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/secret_manager_secret_version) | resource |
+
 ## Inputs
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
-| add\_kms\_permissions | The list of the crypto keys to give secret manager access to | `list(string)` | `[]` | no |
-| add\_pubsub\_permissions | The list of the pubsub topics to give secret manager access to | `list(string)` | `[]` | no |
-| automatic\_replication | Automatic replication parameters that will be used for defined secrets. If not provided, the secret will be automatically replicated using Google-managed key without any restrictions. | `map(object({ kms_key_name = string }))` | `{}` | no |
-| labels | labels to be added for the defined secrets | `map(map(string))` | `{}` | no |
-| project\_id | The project ID to manage the Secret Manager resources | `string` | n/a | yes |
-| secret\_accessors\_list | The list of the members to allow accessing secrets | `list(string)` | `[]` | no |
-| secrets | The list of the secrets | <pre>list(object({<br>    name : string,<br>    secret_data : optional(string),<br>    next_rotation_time : optional(string),<br>    rotation_period : optional(string),<br>    create_version : optional(bool, true)<br>  }))</pre> | `[]` | no |
-| topics | topics that will be used for defined secrets | `map(list(object({ name = string })))` | `{}` | no |
-| user\_managed\_replication | Replication parameters that will be used for defined secrets | `map(list(object({ location = string, kms_key_name = string })))` | `{}` | no |
+| <a name="input_add_kms_permissions"></a> [add\_kms\_permissions](#input\_add\_kms\_permissions) | The list of the crypto keys to give secret manager access to | `list(string)` | `[]` | no |
+| <a name="input_add_pubsub_permissions"></a> [add\_pubsub\_permissions](#input\_add\_pubsub\_permissions) | The list of the pubsub topics to give secret manager access to | `list(string)` | `[]` | no |
+| <a name="input_automatic_replication"></a> [automatic\_replication](#input\_automatic\_replication) | Automatic replication parameters that will be used for defined secrets. If not provided, the secret will be automatically replicated using Google-managed key without any restrictions. | `map(object({ kms_key_name = string }))` | `{}` | no |
+| <a name="input_labels"></a> [labels](#input\_labels) | labels to be added for the defined secrets | `map(map(string))` | `{}` | no |
+| <a name="input_project_id"></a> [project\_id](#input\_project\_id) | The project ID to manage the Secret Manager resources | `string` | n/a | yes |
+| <a name="input_secret_accessors_list"></a> [secret\_accessors\_list](#input\_secret\_accessors\_list) | The list of the members to allow accessing secrets | `list(string)` | `[]` | no |
+| <a name="input_secrets"></a> [secrets](#input\_secrets) | The list of the secrets | <pre>list(object({<br/>    name : string,<br/>    secret_data : optional(string),<br/>    next_rotation_time : optional(string),<br/>    rotation_period : optional(string),<br/>    create_version : optional(bool, true)<br/>  }))</pre> | `[]` | no |
+| <a name="input_topics"></a> [topics](#input\_topics) | topics that will be used for defined secrets | `map(list(object({ name = string })))` | `{}` | no |
+| <a name="input_user_managed_replication"></a> [user\_managed\_replication](#input\_user\_managed\_replication) | Replication parameters that will be used for defined secrets | `map(list(object({ location = string, kms_key_name = string })))` | `{}` | no |
 
 ## Outputs
 
 | Name | Description |
 |------|-------------|
-| secret\_names | The name list of Secrets |
-| secret\_versions | The name list of Secret Versions |
-
-<!-- END OF PRE-COMMIT-TERRAFORM DOCS HOOK -->
-
-## Requirements
-
-These sections describe requirements for using this module.
-
-### Software
-
-The following dependencies must be available:
-
-- [Terraform][terraform] v0.13
-- [Terraform Provider for GCP][terraform-provider-gcp] plugin v3.0
-
-### Service Account
-
-A service account with the following roles must be used to provision
-the resources of this module:
-
-- Secret Manager Admin: `roles/secretmanager.admin`
-
-If you want the module to change IAM permissions (for the pubsub and kms use cases), it will require the following additional roles:
-
-- Project IAM Admin: `roles/resourcemanager.projectIamAdmin`
-
-The [Project Factory module][project-factory-module] and the
-[IAM module][iam-module] may be used in combination to provision a
-service account with the necessary roles applied.
-
-### APIs
-
-A project with the following APIs enabled must be used to host the
-resources of this module:
-
-- Secret Manager API: `secretmanager.googleapis.com`
-
-The [Project Factory module][project-factory-module] can be used to
-provision a project with the necessary APIs enabled.
-
-[iam-module]: https://registry.terraform.io/modules/terraform-google-modules/iam/google
-[project-factory-module]: https://registry.terraform.io/modules/terraform-google-modules/project-factory/google
-[terraform-provider-gcp]: https://www.terraform.io/docs/providers/google/index.html
-[terraform]: https://www.terraform.io/downloads.html
-
+| <a name="output_secret_names"></a> [secret\_names](#output\_secret\_names) | The name list of Secrets |
+| <a name="output_secret_versions"></a> [secret\_versions](#output\_secret\_versions) | The name list of Secret Versions |
