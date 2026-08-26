@@ -10,3 +10,7 @@ override.tf.json
 .terragrunt-cache/
 .DS_Store
 .vscode/
+
+# Scratch test fixtures. A leading underscore marks a throwaway file used to dump rendered
+# values; `terraform test` still runs it locally, so it must also be deleted, not just ignored.
+_*.tftest.hcl
