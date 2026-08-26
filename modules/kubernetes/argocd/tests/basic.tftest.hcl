@@ -599,6 +599,20 @@ run "externally_owned_address_is_bound_not_created" {
   }
 }
 
+run "secret_mode_without_its_object_is_rejected" {
+  command = plan
+
+  variables {
+    hostname = "argocd.example.com"
+    ingress  = { enabled = true }
+    frontend = { certificate_mode = "secret" }
+  }
+
+  # Without this the three data sources dereference a null and emit "Attempt to get attribute from
+  # null value" against data.tf, which does not tell the caller what they got wrong.
+  expect_failures = [var.certificate_secret_manager]
+}
+
 run "secret_certificate_mode" {
   command = plan
 

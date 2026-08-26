@@ -537,6 +537,24 @@ variable "certificate_secret_manager" {
     version            = optional(string, "latest")
   })
   default = null
+
+  # certificate_mode = "secret" reads three Secret Manager secrets through this object. Without it
+  # the data sources dereference a null and emit three copies of "Attempt to get attribute from
+  # null value" pointing at data.tf, which says nothing about what the caller got wrong.
+  #
+  # Cross-variable validation needs Terraform 1.9, which versions.tf already requires.
+  validation {
+    condition = (
+      var.frontend.certificate_mode != "secret"
+      || (
+        var.certificate_secret_manager != null
+        && try(var.certificate_secret_manager.certificate_secret, null) != null
+        && try(var.certificate_secret_manager.private_key_secret, null) != null
+      )
+    )
+    error_message = "frontend.certificate_mode = \"secret\" requires certificate_secret_manager with certificate_secret and private_key_secret set."
+  }
+
 }
 
 variable "gcp_service_account" {
