@@ -457,13 +457,24 @@ locals {
     "redis-ha" = {
       enabled = local.ha
 
+      # The subchart does not read global.nodeSelector or global.tolerations: its templates use
+      # .Values.tolerations, which resolves inside the subchart and defaults to []. Without these
+      # the redis and haproxy pods carry no toleration, stay Pending on a tainted pool, and the
+      # autoscaler refuses to help because a new node would not fit them either. The parent
+      # chart's own components are unaffected, so the install half-succeeds and times out.
+      nodeSelector = var.node_selector
+      tolerations  = var.tolerations
+
       podDisruptionBudget = { maxUnavailable = 1 }
 
       redis    = { resources = local.resources.redis }
       sentinel = { resources = local.resources.sentinel }
 
       haproxy = {
-        enabled             = true
+        enabled      = true
+        nodeSelector = var.node_selector
+        tolerations  = var.tolerations
+
         podDisruptionBudget = { maxUnavailable = 1 }
         resources           = local.resources.haproxy
         init                = { resources = local.resources.sidecar }

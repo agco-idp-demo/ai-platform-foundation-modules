@@ -279,6 +279,40 @@ run "ha_sets_every_disruption_budget" {
   }
 }
 
+run "the_redis_ha_subchart_gets_the_scheduling_rules" {
+  command = plan
+
+  variables {
+    high_availability = true
+    node_selector     = { node_role = "platform" }
+    tolerations       = [{ key = "workload", operator = "Equal", value = "platform", effect = "NoSchedule" }]
+  }
+
+  # The subchart reads .Values.tolerations, which resolves inside the subchart, NOT
+  # global.tolerations. Without these the redis and haproxy pods stay Pending on a tainted pool
+  # while the parent chart's own components schedule fine, so the install half-succeeds and then
+  # times out. This is the second subchart gap to cause an outage; the first was NetworkPolicies.
+  # Compared field by field: a yamlencode/yamldecode round trip drops unset optional attributes,
+  # so the decoded object is not deep-equal to var.tolerations.
+  assert {
+    condition = (
+      yamldecode(output.values_yaml_effective)["redis-ha"].nodeSelector["node_role"] == "platform" &&
+      yamldecode(output.values_yaml_effective)["redis-ha"].tolerations[0]["key"] == "workload" &&
+      yamldecode(output.values_yaml_effective)["redis-ha"].tolerations[0]["effect"] == "NoSchedule"
+    )
+    error_message = "redis-ha must receive tolerations and nodeSelector; it does not inherit them from global."
+  }
+
+  assert {
+    condition = (
+      yamldecode(output.values_yaml_effective)["redis-ha"].haproxy.nodeSelector["node_role"] == "platform" &&
+      yamldecode(output.values_yaml_effective)["redis-ha"].haproxy.tolerations[0]["key"] == "workload" &&
+      yamldecode(output.values_yaml_effective)["redis-ha"].haproxy.tolerations[0]["effect"] == "NoSchedule"
+    )
+    error_message = "redis-ha.haproxy must receive tolerations and nodeSelector."
+  }
+}
+
 run "non_ha_drops_redis_ha_and_leader_election" {
   command = plan
 
