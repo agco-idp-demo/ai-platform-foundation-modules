@@ -518,10 +518,23 @@ locals {
     },
   )
 
+  # The chart renders each credentialTemplates key as a Secret named argocd-repo-creds-<key>, so
+  # the key must be a valid RFC 1123 name: lower case, alphanumeric plus - and ., beginning and
+  # ending alphanumeric. A URL is not -- https://github.com/AGCO-AI-Platform-Engineering carries
+  # upper case and a slash -- and the API rejects the Secret at apply, long after plan looked fine.
+  credential_secret_key = var.repository_credentials_secret == null ? null : trim(
+    replace(
+      lower(replace(replace(var.repository_credentials_secret.url, "https://", ""), "http://", "")),
+      "/[^a-z0-9.-]+/",
+      "-",
+    ),
+    "-.",
+  )
+
   # Assembled from both sources. repository_credentials_secret reads the private key from Secret
   # Manager; repository_credentials takes literal values. A caller may use either or both. The
-  # secret-backed entry is named after its own URL to keep the two apart; note merge() takes the
-  # later argument, so a repository_credentials entry under that same derived name is replaced
+  # secret-backed entry is keyed by credential_secret_key to keep the two apart; note merge() takes
+  # the later argument, so a repository_credentials entry under that same derived name is replaced
   # rather than merged.
   #
   # The enabled guard has to repeat the one on the data source in data.tf. module.release is not
@@ -531,7 +544,7 @@ locals {
   credential_templates = merge(
     var.repository_credentials,
     !var.enabled || var.repository_credentials_secret == null ? {} : {
-      (replace(replace(var.repository_credentials_secret.url, "https://", ""), "/", "-")) = {
+      (local.credential_secret_key) = {
         url                     = var.repository_credentials_secret.url
         githubAppID             = var.repository_credentials_secret.github_app_id
         githubAppInstallationID = var.repository_credentials_secret.github_app_installation_id
