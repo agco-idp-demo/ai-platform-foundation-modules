@@ -47,6 +47,16 @@ data "google_secret_manager_secret_version" "tls_private_key" {
 
 # OIDC client secret. Read here so the value reaches argocd-secret without appearing in a
 # terragrunt unit or a plan diff.
+# GitHub App private key for repository access. Read here so the key reaches argocd-secret without
+# appearing in a terragrunt unit or a plan diff.
+data "google_secret_manager_secret_version" "github_app_private_key" {
+  count = var.enabled && var.repository_credentials_secret != null ? 1 : 0
+
+  project = coalesce(var.repository_credentials_secret.secret_project, var.project)
+  secret  = var.repository_credentials_secret.private_key_secret
+  version = var.repository_credentials_secret.secret_version
+}
+
 data "google_secret_manager_secret_version" "sso_client_secret" {
   count = var.enabled && var.sso != null ? 1 : 0
 

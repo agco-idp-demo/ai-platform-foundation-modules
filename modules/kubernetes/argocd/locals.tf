@@ -149,7 +149,6 @@ locals {
 
   controller_replicas      = local.ha ? var.replicas.controller : 1
   server_min_replicas      = local.ha ? var.replicas.server_min : 1
-  repo_server_min_replicas = local.ha ? var.replicas.repo_server_min : 1
   application_set_replicas = local.ha ? var.replicas.application_set : 1
 
   # Requests and limits for every component. Required, not tuning: the HA autoscalers target a
@@ -519,12 +518,34 @@ locals {
     },
   )
 
+  # Assembled from both sources. repository_credentials_secret reads the private key from Secret
+  # Manager; repository_credentials takes literal values. A caller may use either or both. The
+  # secret-backed entry is named after its own URL to keep the two apart; note merge() takes the
+  # later argument, so a repository_credentials entry under that same derived name is replaced
+  # rather than merged.
+  #
+  # The enabled guard has to repeat the one on the data source in data.tf. module.release is not
+  # gated by count -- it takes create = var.enabled as an input -- so values_yaml is evaluated even
+  # when the module is switched off, and an ungated read here fails on an empty index during the
+  # documented enabled = false teardown.
+  credential_templates = merge(
+    var.repository_credentials,
+    !var.enabled || var.repository_credentials_secret == null ? {} : {
+      (replace(replace(var.repository_credentials_secret.url, "https://", ""), "/", "-")) = {
+        url                     = var.repository_credentials_secret.url
+        githubAppID             = var.repository_credentials_secret.github_app_id
+        githubAppInstallationID = var.repository_credentials_secret.github_app_installation_id
+        githubAppPrivateKey     = data.google_secret_manager_secret_version.github_app_private_key[0].secret_data
+      }
+    },
+  )
+
   sensitive_configs = merge(
     length(keys(local.sensitive_configs_secret)) == 0 ? {} : {
       secret = local.sensitive_configs_secret
     },
-    length(keys(var.repository_credentials)) == 0 ? {} : {
-      credentialTemplates = var.repository_credentials
+    length(keys(local.credential_templates)) == 0 ? {} : {
+      credentialTemplates = local.credential_templates
     },
   )
 

@@ -700,6 +700,46 @@ variable "repository_credentials" {
   sensitive   = true
 }
 
+variable "repository_credentials_secret" {
+  description = <<-EOT
+    GitHub App credentials for the repositories Argo CD deploys from, with the private key read
+    from Secret Manager rather than passed in.
+
+    Same pattern as `sso` and `certificate_secret_manager`: `private_key_secret` is a secret NAME,
+    so the key is absent from the terragrunt unit, from the repository and from plan output. Use
+    this in preference to `repository_credentials`, which takes the key as a literal value and
+    therefore puts it in whatever file supplies it.
+
+    `url` is matched by PREFIX and Argo CD takes the longest match, so one entry for the
+    organisation covers every repository under it.
+
+    The deployer service account needs roles/secretmanager.secretAccessor on the secret, or apply
+    fails on the data source before anything is created.
+
+    ⚠ The key still reaches Terraform state, as every value passed to a helm release does. See the
+    note on `sso`.
+
+    Example:
+      repository_credentials_secret = {
+        url                        = "https://github.com/AGCO-AI-Platform-Engineering"
+        github_app_id              = "4495990"
+        github_app_installation_id = "12345678"
+        private_key_secret         = "agco-dt-aiplatform-tst-argocd-github-app"
+      }
+  EOT
+
+  type = object({
+    url                        = string
+    github_app_id              = string
+    github_app_installation_id = string
+    private_key_secret         = string
+    secret_project             = optional(string, null)
+    secret_version             = optional(string, "latest")
+  })
+
+  default = null
+}
+
 variable "repositories" {
   description = "Repositories registered up front (chart key configs.repositories). Credentials come from repository_credentials by URL prefix."
   type        = any
