@@ -875,6 +875,39 @@ variable "network_policy" {
   default = {}
 }
 
+variable "additional_tls_secrets" {
+  description = <<-EOT
+    Extra namespaces that should receive a copy of the same Ingress TLS material, keyed by
+    namespace with the Secret name as the value. Only used when certificate_mode is "secret".
+
+    An Ingress can only reference a TLS Secret in its own namespace, so an application Argo CD
+    deploys elsewhere -- Grafana in `monitoring`, say -- cannot reuse the one created for Argo
+    CD. Rather than stand up a second module to read the same three Secret Manager entries,
+    this materialises the certificate the module has already fetched into the namespaces that
+    need it.
+
+    create_namespace defaults to true. The namespace is otherwise created by whatever syncs the
+    workload -- an Argo CD Application with CreateNamespace=true, for instance -- which happens
+    after Terraform runs, so an ungated Secret would fail on a rebuild against a namespace that
+    does not exist yet.
+
+    ⚠ Rotating the certificate replaces every copy. All of them are in Terraform state, as any
+    value passed to a resource is.
+
+    Example:
+      additional_tls_secrets = {
+        monitoring = { secret_name = "grafana-ingress-tls" }
+      }
+  EOT
+
+  type = map(object({
+    secret_name      = string
+    create_namespace = optional(bool, true)
+  }))
+
+  default = {}
+}
+
 variable "extra_objects" {
   description = <<-EOT
     Raw manifests rendered into the release (chart key extraObjects). The home for AppProjects

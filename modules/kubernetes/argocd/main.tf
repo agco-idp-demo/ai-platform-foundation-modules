@@ -57,6 +57,41 @@ resource "kubernetes_secret_v1" "server_ingress_tls" {
   depends_on = [kubernetes_namespace_v1.argocd]
 }
 
+# The same certificate, materialised into other namespaces so their Ingresses can use it.
+# An Ingress can only reference a Secret in its own namespace.
+resource "kubernetes_namespace_v1" "additional_tls" {
+  for_each = local.uses_secret_certificate ? {
+    for ns, cfg in var.additional_tls_secrets : ns => cfg if cfg.create_namespace
+  } : {}
+
+  metadata {
+    name = each.key
+  }
+
+  lifecycle {
+    # Whatever deploys into this namespace may label or annotate it; do not fight that.
+    ignore_changes = [metadata[0].labels, metadata[0].annotations]
+  }
+}
+
+resource "kubernetes_secret_v1" "additional_ingress_tls" {
+  for_each = local.uses_secret_certificate ? var.additional_tls_secrets : {}
+
+  metadata {
+    name      = each.value.secret_name
+    namespace = each.key
+  }
+
+  type = "kubernetes.io/tls"
+
+  data = {
+    "tls.crt" = local.certificate_chain
+    "tls.key" = data.google_secret_manager_secret_version.tls_private_key[0].secret_data
+  }
+
+  depends_on = [kubernetes_namespace_v1.additional_tls]
+}
+
 # Target namespace. Skipped when the caller manages it elsewhere.
 resource "kubernetes_namespace_v1" "argocd" {
   count = var.enabled && var.create_namespace ? 1 : 0
