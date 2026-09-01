@@ -912,3 +912,65 @@ run "no_sso_renders_no_oidc_config" {
     error_message = "With sso null the module must emit no oidc.config at all."
   }
 }
+
+run "additional_secrets_land_in_the_target_namespace" {
+  command = plan
+
+  variables {
+    additional_secrets = {
+      grafana_sso = {
+        namespace   = "monitoring"
+        secret_name = "grafana-sso"
+        data = {
+          GF_AUTH_AZUREAD_CLIENT_SECRET = "agco-dt-aiplatform-tst-grafana-sso-secret"
+        }
+      }
+    }
+  }
+
+  assert {
+    condition = (
+      length(kubernetes_secret_v1.additional) == 1 &&
+      kubernetes_secret_v1.additional["grafana_sso"].metadata[0].name == "grafana-sso" &&
+      kubernetes_secret_v1.additional["grafana_sso"].metadata[0].namespace == "monitoring"
+    )
+    error_message = "additional_secrets must render one Opaque Secret per entry, in the namespace the caller named."
+  }
+
+  assert {
+    condition     = length(data.google_secret_manager_secret_version.additional) == 1
+    error_message = "One Secret Manager read per key, flattened as <entry>/<key>."
+  }
+
+  # The namespace is deliberately not created: Argo CD owns `monitoring`, and an owner that can
+  # create it can also delete it on an enabled = false teardown.
+  assert {
+    condition     = length(kubernetes_namespace_v1.additional_tls) == 0
+    error_message = "additional_secrets must not create a namespace; only additional_tls_secrets does, and only when asked."
+  }
+}
+
+run "disabled_creates_no_additional_secrets" {
+  command = plan
+
+  variables {
+    enabled = false
+    additional_secrets = {
+      grafana_sso = {
+        namespace   = "monitoring"
+        secret_name = "grafana-sso"
+        data = {
+          GF_AUTH_AZUREAD_CLIENT_SECRET = "agco-dt-aiplatform-tst-grafana-sso-secret"
+        }
+      }
+    }
+  }
+
+  assert {
+    condition = (
+      length(kubernetes_secret_v1.additional) == 0 &&
+      length(data.google_secret_manager_secret_version.additional) == 0
+    )
+    error_message = "A torn-down environment must neither own the Secret nor read the credential."
+  }
+}

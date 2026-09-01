@@ -576,4 +576,21 @@ locals {
   sensitive_values_yaml = sensitive(
     length(keys(local.sensitive_values)) == 0 ? "" : yamlencode(local.sensitive_values)
   )
+
+  # additional_secrets is a map of Secrets, each holding a map of keys, and a data source needs
+  # one instance per Secret Manager entry -- so the two levels are flattened to "<entry>/<key>".
+  # flatten() over a list of objects rather than merge(...) because merge() with no arguments is
+  # not a legal call, and an empty additional_secrets is the normal case.
+  additional_secret_versions = {
+    for pair in flatten([
+      for entry, cfg in var.additional_secrets : [
+        for key, secret_manager_name in cfg.data : {
+          id      = "${entry}/${key}"
+          name    = secret_manager_name
+          project = coalesce(cfg.secret_project, var.project)
+          version = cfg.secret_version
+        }
+      ]
+    ]) : pair.id => pair
+  }
 }

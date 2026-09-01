@@ -908,6 +908,55 @@ variable "additional_tls_secrets" {
   default = {}
 }
 
+variable "additional_secrets" {
+  description = <<-EOT
+    Opaque Secrets assembled from Secret Manager and written into other namespaces. The home
+    for a credential that an application Argo CD deploys needs, but that Argo CD itself cannot
+    fetch: Argo CD renders manifests from git and has no path to Secret Manager, while
+    Terraform does. Grafana's Entra client secret is the first case.
+
+    Keyed by an arbitrary identifier. `data` maps the key inside the Kubernetes Secret to the
+    NAME of a Secret Manager secret; the value is read here so it reaches the cluster without
+    appearing in a terragrunt unit, a git repository or a plan diff.
+
+    ⚠ This does NOT create the namespace, deliberately. Argo CD owns `monitoring` -- it creates
+    it through an Application's CreateNamespace=true -- and an owner that can create it can also
+    delete it, which on an `enabled = false` teardown would take the whole observability stack
+    with it. The namespace must therefore already exist when this applies. On a rebuild from
+    nothing, Terraform runs before Argo CD has synced anything, so expect to apply twice: once
+    to install Argo CD, then again once the namespace exists.
+
+    ⚠ The value is in Terraform state, as any value passed to a resource is. What this avoids is
+    the value being in git.
+
+    Example:
+      additional_secrets = {
+        grafana_sso = {
+          namespace   = "monitoring"
+          secret_name = "grafana-sso"
+          data = {
+            GF_AUTH_AZUREAD_CLIENT_SECRET = "agco-dt-aiplatform-tst-grafana-sso-secret"
+          }
+        }
+      }
+  EOT
+
+  type = map(object({
+    namespace      = string
+    secret_name    = string
+    data           = map(string)
+    secret_project = optional(string)
+    secret_version = optional(string, "latest")
+  }))
+
+  default = {}
+
+  validation {
+    condition     = alltrue([for k, v in var.additional_secrets : length(v.data) > 0])
+    error_message = "Every entry in additional_secrets must define at least one key in `data`; an empty Secret is never what the caller meant."
+  }
+}
+
 variable "extra_objects" {
   description = <<-EOT
     Raw manifests rendered into the release (chart key extraObjects). The home for AppProjects

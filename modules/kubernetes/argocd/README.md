@@ -17,6 +17,8 @@ Pinned to chart `10.4.0` (app `v3.5.1`, redis-ha `4.38.0`). Requires Kubernetes 
 | `google_compute_global_address.argocd` | `ingress.enabled` and `frontend.create_global_address` |
 | `google_compute_managed_ssl_certificate.argocd` | `ingress.enabled` and `certificate_mode = "managed"` |
 | `kubernetes_secret_v1.server_ingress_tls` | `ingress.enabled` and `certificate_mode = "secret"` |
+| `kubernetes_secret_v1.additional_ingress_tls` | one per entry in `additional_tls_secrets`, when `certificate_mode = "secret"` |
+| `kubernetes_secret_v1.additional` | one per entry in `additional_secrets` |
 
 ## Usage
 

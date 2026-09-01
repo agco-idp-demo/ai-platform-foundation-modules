@@ -64,3 +64,14 @@ data "google_secret_manager_secret_version" "sso_client_secret" {
   secret  = var.sso.client_secret_secret
   version = var.sso.secret_version
 }
+
+# Credentials for workloads Argo CD deploys but cannot fetch for itself. One instance per key
+# across every entry in additional_secrets; see local.additional_secret_versions for the
+# flattening. Gated on var.enabled so a torn-down environment reads nothing.
+data "google_secret_manager_secret_version" "additional" {
+  for_each = var.enabled ? local.additional_secret_versions : {}
+
+  project = each.value.project
+  secret  = each.value.name
+  version = each.value.version
+}

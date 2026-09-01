@@ -92,6 +92,30 @@ resource "kubernetes_secret_v1" "additional_ingress_tls" {
   depends_on = [kubernetes_namespace_v1.additional_tls]
 }
 
+# Opaque credentials for workloads Argo CD deploys. Argo CD renders manifests from git and has
+# no path to Secret Manager; Terraform does, so it hands the value over through the cluster
+# rather than through the repository.
+#
+# No namespace is created here on purpose -- see the variable's documentation. The namespace is
+# owned by whatever syncs the workload into it.
+resource "kubernetes_secret_v1" "additional" {
+  for_each = var.enabled ? var.additional_secrets : {}
+
+  metadata {
+    name      = each.value.secret_name
+    namespace = each.value.namespace
+  }
+
+  type = "Opaque"
+
+  data = {
+    for key in keys(each.value.data) :
+    key => data.google_secret_manager_secret_version.additional["${each.key}/${key}"].secret_data
+  }
+
+  depends_on = [kubernetes_namespace_v1.additional_tls]
+}
+
 # Target namespace. Skipped when the caller manages it elsewhere.
 resource "kubernetes_namespace_v1" "argocd" {
   count = var.enabled && var.create_namespace ? 1 : 0
