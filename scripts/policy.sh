@@ -7,10 +7,10 @@ else
   echo "tflint not found; skipping tflint"
 fi
 
-if command -v tfsec >/dev/null 2>&1; then
-  tfsec .
+if command -v trivy >/dev/null 2>&1; then
+  trivy config --exit-code 1 .
 else
-  echo "tfsec not found; skipping tfsec"
+  echo "trivy not found; skipping trivy"
 fi
 
 if command -v checkov >/dev/null 2>&1; then

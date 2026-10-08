@@ -3,7 +3,7 @@
 ## Test Layers
 
 1. `terraform test` contract tests in each module under `tests/`.
-2. Static analysis checks: `tflint`, `tfsec`, and `checkov`.
+2. Static analysis checks: `tflint`, `trivy` (config scan), and `checkov`.
 3. Integration examples in `docs/examples` for manual and CI smoke validation.
 
 ## TDD Workflow

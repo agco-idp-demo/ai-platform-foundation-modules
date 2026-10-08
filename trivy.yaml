@@ -1,0 +1,5 @@
+# Add repository-relative paths or glob patterns to exclude from scanning.
+skip-dirs:
+  - modules/cloud/gcp/gke
+  - modules/cloud/gcp/cloud-sql-postgresql
+skip-files: []

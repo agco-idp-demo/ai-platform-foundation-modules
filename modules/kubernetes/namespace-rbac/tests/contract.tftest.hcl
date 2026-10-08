@@ -1,5 +1,5 @@
 run "namespace_input_validation" {
-  command = validate
+  command = plan
 
   variables {
     create    = false

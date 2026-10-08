@@ -72,7 +72,7 @@ resource "google_sql_database_instance" "replicas" {
       }
     }
     dynamic "insights_config" {
-      for_each = lookup(each.value, "insights_config") != null ? [lookup(each.value, "insights_config")] : var.insights_config != null ? [var.insights_config] : []
+      for_each = lookup(each.value, "insights_config", null) != null ? [lookup(each.value, "insights_config", null)] : var.insights_config != null ? [var.insights_config] : []
 
       content {
         query_insights_enabled  = true
@@ -84,7 +84,7 @@ resource "google_sql_database_instance" "replicas" {
     }
 
     dynamic "final_backup_config" {
-      for_each = lookup(each.value, "final_backup_config") != null ? [lookup(each.value, "final_backup_config")] : []
+      for_each = lookup(each.value, "final_backup_config", null) != null ? [lookup(each.value, "final_backup_config", null)] : []
 
       content {
         enabled        = lookup(final_backup_config.value, "enabled", false)

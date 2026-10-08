@@ -14,3 +14,5 @@ override.tf.json
 # Scratch test fixtures. A leading underscore marks a throwaway file used to dump rendered
 # values; `terraform test` still runs it locally, so it must also be deleted, not just ignored.
 _*.tftest.hcl
+
+checkov-report.json

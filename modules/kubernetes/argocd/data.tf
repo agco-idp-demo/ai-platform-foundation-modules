@@ -30,7 +30,7 @@ data "google_secret_manager_secret_version" "tls_certificate" {
 }
 
 data "google_secret_manager_secret_version" "tls_ca" {
-  count = local.uses_secret_certificate && var.certificate_secret_manager.ca_secret != null ? 1 : 0
+  count = local.uses_secret_certificate && try(var.certificate_secret_manager.ca_secret != null, false) ? 1 : 0
 
   project = coalesce(var.certificate_secret_manager.project, var.project)
   secret  = var.certificate_secret_manager.ca_secret

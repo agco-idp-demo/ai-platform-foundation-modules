@@ -841,7 +841,7 @@ variable "sso" {
   }
 
   validation {
-    condition     = var.sso == null || !contains(var.sso.requested_scopes, "groups")
+    condition     = var.sso == null ? true : !contains(var.sso.requested_scopes, "groups")
     error_message = "sso.requested_scopes must NOT include \"groups\". Entra has no such scope and rejects the whole token exchange with AADSTS650053, so login fails at the callback. The group claim comes from the app registration's groupMembershipClaims, which must be set to ApplicationGroup or All. Note rbac.scopes is a DIFFERENT setting and must stay [groups] — that is the claim Argo CD matches on."
   }
 }

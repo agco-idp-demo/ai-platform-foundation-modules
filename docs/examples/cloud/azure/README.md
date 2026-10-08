@@ -1,3 +1,5 @@
+# AZURE Examples
+
 module "foundation_tags" {
   source = "../../../../modules/cloud/azure/foundation-tags"
 

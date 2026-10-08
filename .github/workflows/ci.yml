@@ -1,0 +1,255 @@
+name: CI
+
+on:
+  pull_request:
+    paths:
+      - 'modules/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - '.github/workflows/ci.yml'
+      - 'Makefile'
+      - '.tflint.hcl'
+      - '.checkov.yaml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'modules/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - '.github/workflows/ci.yml'
+      - 'Makefile'
+      - '.tflint.hcl'
+      - '.checkov.yaml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TERRAFORM_VERSION: 1.9.8
+  TFLINT_VERSION: v0.53.0
+  TF_IN_AUTOMATION: '1'
+  TF_INPUT: '0'
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Validation
+  # ---------------------------------------------------------------------------
+  discover:
+    name: discover modules
+    runs-on: ubuntu-latest
+    outputs:
+      modules: ${{ steps.find.outputs.modules }}
+      test_modules: ${{ steps.find.outputs.test_modules }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: find
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: sh ./scripts/discover-modules.sh
+
+  fmt:
+    name: terraform fmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: terraform fmt -check
+        run: |
+          if ! terraform fmt -check -recursive -diff > fmt.diff; then
+            {
+              echo "### :x: terraform fmt found unformatted files"
+              echo "Run \`make fmt\` locally and commit the result."
+              echo '```diff'
+              cat fmt.diff
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            cat fmt.diff
+            exit 1
+          fi
+
+  validate:
+    name: validate (${{ matrix.module }})
+    needs: discover
+    if: needs.discover.outputs.modules != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.discover.outputs.modules) }}
+    env:
+      MODULE: ${{ matrix.module }}
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform.d/plugin-cache
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - uses: actions/cache@v4
+        with:
+          path: .terraform.d/plugin-cache
+          key: tf-plugins-${{ runner.os }}-${{ hashFiles(format('{0}/versions.tf', matrix.module)) }}
+
+      - run: mkdir -p "$TF_PLUGIN_CACHE_DIR"
+
+      - name: terraform init
+        run: terraform -chdir="$MODULE" init -backend=false
+
+      - name: terraform validate
+        run: terraform -chdir="$MODULE" validate
+
+  test:
+    name: test (${{ matrix.module }})
+    needs: discover
+    if: needs.discover.outputs.test_modules != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.discover.outputs.test_modules) }}
+    env:
+      MODULE: ${{ matrix.module }}
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform.d/plugin-cache
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - uses: actions/cache@v4
+        with:
+          path: .terraform.d/plugin-cache
+          key: tf-plugins-${{ runner.os }}-${{ hashFiles(format('{0}/versions.tf', matrix.module)) }}
+
+      - run: mkdir -p "$TF_PLUGIN_CACHE_DIR"
+
+      - name: terraform init
+        run: terraform -chdir="$MODULE" init -backend=false
+
+      - name: terraform test
+        run: terraform -chdir="$MODULE" test
+
+  # ---------------------------------------------------------------------------
+  # Security / static analysis
+  # ---------------------------------------------------------------------------
+  tflint:
+    name: tflint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.tflint.d/plugins
+          key: tflint-${{ runner.os }}-${{ hashFiles('.tflint.hcl') }}
+
+      - uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: ${{ env.TFLINT_VERSION }}
+
+      - name: tflint --init
+        run: tflint --init
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      # compact format is turned into inline PR annotations by the tflint problem matcher
+      - name: tflint
+        run: tflint --recursive --format compact
+
+  trivy:
+    name: trivy (config)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Trivy vulnerability scanner in IaC mode
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: 'config'
+          hide-progress: true
+          trivy-config: trivy.yaml
+          skip-dirs: 'modules/cloud/gcp/gke,modules/cloud/gcp/cloud-sql-postgresql'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+          exit-code: '1'
+          severity: 'CRITICAL,HIGH'
+
+      - name: Upload Trivy scan results to GitHub Security tab
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: 'trivy-results.sarif'
+          category: trivy
+
+  checkov:
+    name: checkov
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: .
+          config_file: .checkov.yaml
+          output_format: cli,sarif
+          output_file_path: console,checkov.sarif
+
+      - name: Upload SARIF
+        if: always() && hashFiles('checkov.sarif') != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: checkov.sarif
+          category: checkov
+
+  # ---------------------------------------------------------------------------
+  # Single required status check for branch protection
+  # ---------------------------------------------------------------------------
+  ci-success:
+    name: ci-success
+    if: always()
+    needs: [discover, fmt, validate, test, tflint, trivy]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate results
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          {
+            echo "### CI results"
+            echo "| job | result |"
+            echo "|-----|--------|"
+            echo "$RESULTS" | jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if echo "$RESULTS" | jq -e 'any(.[]; .result == "failure" or .result == "cancelled")' > /dev/null; then
+            echo "One or more jobs failed."
+            exit 1
+          fi

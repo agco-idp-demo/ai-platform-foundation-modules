@@ -1,0 +1,49 @@
+#!/usr/bin/env sh
+set -eu
+
+EVENT_NAME=${EVENT_NAME:-}
+BASE_SHA=${BASE_SHA:-}
+HEAD_SHA=${HEAD_SHA:-}
+
+all_modules=$(find modules -mindepth 2 -maxdepth 4 -type f -name main.tf -exec dirname {} \; | sort)
+all_test_modules=$(find modules -mindepth 2 -maxdepth 4 -type d -name tests -exec dirname {} \; | sort)
+
+scope="full"
+reason="event is $EVENT_NAME"
+modules="$all_modules"
+test_modules="$all_test_modules"
+
+if [ "$EVENT_NAME" = "pull_request" ]; then
+  changed_files=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+  # changes outside modules/ can affect every module, so keep a full run
+  global_changes=$(echo "$changed_files" | grep -v '^modules/' || true)
+
+  if [ -z "$global_changes" ]; then
+    scope="scoped"
+    reason="pull_request diff only touches modules/**"
+    modules=$(echo "$all_modules" | while read -r m; do
+      [ -n "$m" ] && echo "$changed_files" | grep -q "^$m/" && echo "$m"
+    done)
+    test_modules=$(echo "$all_test_modules" | while read -r m; do
+      [ -n "$m" ] && echo "$changed_files" | grep -q "^$m/" && echo "$m"
+    done)
+  else
+    reason="pull_request diff touches shared files outside modules/**"
+  fi
+fi
+
+modules_json=$(echo "$modules" | sed '/^$/d' | jq -R . | jq -cs .)
+test_modules_json=$(echo "$test_modules" | sed '/^$/d' | jq -R . | jq -cs .)
+
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  echo "modules=$modules_json" >> "$GITHUB_OUTPUT"
+  echo "test_modules=$test_modules_json" >> "$GITHUB_OUTPUT"
+fi
+
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  {
+    echo "### Discovered modules ($scope run: $reason)"
+    echo "- validate: \`$modules_json\`"
+    echo "- test: \`$test_modules_json\`"
+  } >> "$GITHUB_STEP_SUMMARY"
+fi
