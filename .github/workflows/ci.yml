@@ -209,23 +209,54 @@ jobs:
     name: checkov
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
       security-events: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: checkov
         uses: bridgecrewio/checkov-action@v12
         with:
           directory: .
           config_file: .checkov.yaml
-          output_format: cli,sarif
-          output_file_path: console,checkov.sarif
+          output_format: cli,sarif,json
+          output_file_path: console,checkov.sarif,checkov.json
+
+      - name: Changed files
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: git diff --name-only "$BASE_SHA" "$HEAD_SHA" > changed-files.txt
+
+      - name: Report
+        run: |
+          sh ./scripts/checkov-report.sh checkov.json changed-files.txt > checkov-report.md
+          cat checkov-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment on the pull request
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          comment_id=$(gh api "repos/$REPO/issues/$PR_NUMBER/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- checkov-report -->"))) | .id' | head -n 1)
+          if [ -n "$comment_id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$comment_id" -F body=@checkov-report.md > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR_NUMBER/comments" -F body=@checkov-report.md > /dev/null
+          fi
 
       - name: Upload SARIF
         if: always() && hashFiles('checkov.sarif') != ''
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: checkov.sarif
           category: checkov

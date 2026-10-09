@@ -22,10 +22,10 @@ if [ "$EVENT_NAME" = "pull_request" ]; then
     scope="scoped"
     reason="pull_request diff only touches modules/**"
     modules=$(echo "$all_modules" | while read -r m; do
-      [ -n "$m" ] && echo "$changed_files" | grep -q "^$m/" && echo "$m"
+      if [ -n "$m" ] && echo "$changed_files" | grep -q "^$m/"; then echo "$m"; fi
     done)
     test_modules=$(echo "$all_test_modules" | while read -r m; do
-      [ -n "$m" ] && echo "$changed_files" | grep -q "^$m/" && echo "$m"
+      if [ -n "$m" ] && echo "$changed_files" | grep -q "^$m/"; then echo "$m"; fi
     done)
   else
     reason="pull_request diff touches shared files outside modules/**"

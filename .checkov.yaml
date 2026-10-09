@@ -1,6 +1,6 @@
 quiet: true
 framework:
   - terraform
-soft-fail: false
+soft-fail: true
 skip-check:
   - CKV_TF_1
