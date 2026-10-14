@@ -1,0 +1,258 @@
+# Contract tests for the management_cluster module.
+#
+# mock_provider is required: the Validate workflow has no GCP credentials, so a
+# real provider would fail to configure. The kubernetes and random providers are
+# declared by the Google module and mocked for the same reason.
+
+mock_provider "google" {}
+mock_provider "kubernetes" {}
+mock_provider "random" {}
+
+# The Google module's outputs index into computed blocks (e.g. the DNS endpoint) that a mocked
+# provider leaves empty, so its outputs are stubbed. These tests cover this module's own logic;
+# terraform validate covers the call into the Google module.
+override_module {
+  target = module.gke
+  outputs = {
+    name               = "test-cluster"
+    cluster_id         = "projects/test-project/locations/europe-west3/clusters/test-cluster"
+    location           = "europe-west3"
+    endpoint           = "203.0.113.10"
+    endpoint_dns       = "gke-0000-test.europe-west3.gke.goog"
+    ca_certificate     = "bW9jaw=="
+    identity_namespace = "test-project.svc.id.goog"
+    # Shape of the real output: Linux pools, "", Windows pools, "".
+    node_pools_names = ["platform-pool", "", ""]
+  }
+}
+
+variables {
+  project_id            = "test-project"
+  environment           = "test"
+  cluster_name          = "test-cluster"
+  resource_labels       = { environment = "test" }
+  network_project_id    = "host-project"
+  network_name          = "test-vpc"
+  subnetwork_name       = "test-subnet"
+  pods_range_name       = "test-pods"
+  services_range_name   = "test-services"
+  service_account_email = "nodes@test-project.iam.gserviceaccount.com"
+
+  node_pools = {
+    platform-pool = {
+      machine_type   = "e2-standard-4"
+      node_locations = ["europe-west3-a", "europe-west3-b"]
+      min_count      = 4
+      max_count      = 6
+      labels         = { node_role = "platform" }
+    }
+  }
+}
+
+# The pool must reach the Google module with the same shape as the current test cluster:
+# cluster-wide counts, two zones, the caller's service account, and no taint.
+run "pool_matches_current_cluster" {
+  command = plan
+
+  assert {
+    condition     = local.node_pools[0].name == "platform-pool"
+    error_message = "The map key must be used as the pool name as-is."
+  }
+
+  assert {
+    condition     = local.node_pools[0].total_min_count == 4 && local.node_pools[0].total_max_count == 6
+    error_message = "min_count and max_count must be passed as cluster-wide totals."
+  }
+
+  assert {
+    condition     = local.node_pools[0].node_locations == "europe-west3-a,europe-west3-b"
+    error_message = "node_locations must be passed as the comma-separated string the Google module expects."
+  }
+
+  assert {
+    condition     = local.node_pools[0].service_account == "nodes@test-project.iam.gserviceaccount.com"
+    error_message = "Every pool must run as the caller's service account."
+  }
+
+  assert {
+    condition     = local.node_pools[0].disk_type == "pd-balanced" && local.node_pools[0].disk_size_gb == 100
+    error_message = "Disk defaults must match the current cluster (100 GB pd-balanced)."
+  }
+
+  assert {
+    condition     = local.node_pools_labels["all"]["env"] == "test" && local.node_pools_labels["platform-pool"]["node_role"] == "platform"
+    error_message = "Every node must carry the env label, plus the pool's own labels."
+  }
+
+  assert {
+    condition     = length(local.node_pools_taints["platform-pool"]) == 0
+    error_message = "A pool with no taints must pass an empty taint list."
+  }
+
+  assert {
+    condition     = output.node_pools_names == tolist(["platform-pool"])
+    error_message = "node_pools_names must contain only pool names, without the Google module's empty separators."
+  }
+
+  assert {
+    condition     = output.endpoint_dns == "gke-0000-test.europe-west3.gke.goog"
+    error_message = "The DNS endpoint must be exposed; it is the only external way into the cluster by default."
+  }
+}
+
+# Authorized networks must always be emitted (Trivy GCP-0061, and the IP endpoint closed):
+# the Google module only emits the block when gcp_public_cidrs_access_enabled is non-null, so a
+# null from the caller must fall back to false.
+run "public_cidrs_flag_never_null" {
+  command = plan
+
+  variables {
+    gcp_public_cidrs_access_enabled = null
+  }
+
+  assert {
+    condition     = var.gcp_public_cidrs_access_enabled == false
+    error_message = "A null gcp_public_cidrs_access_enabled must become false, or authorized networks are silently disabled."
+  }
+}
+
+# Tainting the only pool took the test cluster down on 2026-08-30; the module must refuse it.
+# (Covered by the general rule below: at least one pool must be untainted.)
+run "single_tainted_pool_is_rejected" {
+  command = plan
+
+  variables {
+    node_pools = {
+      platform-pool = {
+        machine_type = "e2-standard-4"
+        min_count    = 1
+        max_count    = 2
+        taints       = [{ key = "workload", value = "platform", effect = "NO_SCHEDULE" }]
+      }
+    }
+  }
+
+  expect_failures = [var.node_pools]
+}
+
+# With a second, untainted pool for system pods, a taint is allowed.
+run "taint_allowed_with_a_second_pool" {
+  command = plan
+
+  variables {
+    node_pools = {
+      system-pool = {
+        machine_type = "e2-standard-2"
+        min_count    = 1
+        max_count    = 2
+      }
+      platform-pool = {
+        machine_type = "e2-standard-4"
+        min_count    = 1
+        max_count    = 2
+        taints       = [{ key = "workload", value = "platform", effect = "NO_SCHEDULE" }]
+      }
+    }
+  }
+
+  assert {
+    condition     = length(local.node_pools_taints["platform-pool"]) == 1 && length(local.node_pools_taints["system-pool"]) == 0
+    error_message = "Taints must land only on the pool that declares them."
+  }
+}
+
+run "min_above_max_is_rejected" {
+  command = plan
+
+  variables {
+    node_pools = {
+      platform-pool = {
+        machine_type = "e2-standard-4"
+        min_count    = 5
+        max_count    = 2
+      }
+    }
+  }
+
+  expect_failures = [var.node_pools]
+}
+
+run "unknown_release_channel_is_rejected" {
+  command = plan
+
+  variables {
+    release_channel = "NIGHTLY"
+  }
+
+  expect_failures = [var.release_channel]
+}
+
+run "empty_labels_are_rejected" {
+  command = plan
+
+  variables {
+    resource_labels = {}
+  }
+
+  expect_failures = [var.resource_labels]
+}
+
+# Two pools, both tainted: system pods still have nowhere to run.
+run "all_pools_tainted_is_rejected" {
+  command = plan
+
+  variables {
+    node_pools = {
+      system-pool = {
+        machine_type = "e2-standard-2"
+        min_count    = 1
+        max_count    = 2
+        taints       = [{ key = "dedicated", value = "system", effect = "NO_SCHEDULE" }]
+      }
+      platform-pool = {
+        machine_type = "e2-standard-4"
+        min_count    = 1
+        max_count    = 2
+        taints       = [{ key = "workload", value = "platform", effect = "NO_SCHEDULE" }]
+      }
+    }
+  }
+
+  expect_failures = [var.node_pools]
+}
+
+# "all" is the Google module's every-pool key; a pool with that name would apply its labels and
+# taints cluster-wide.
+run "reserved_pool_name_all_is_rejected" {
+  command = plan
+
+  variables {
+    node_pools = {
+      all = {
+        machine_type = "e2-standard-4"
+        min_count    = 1
+        max_count    = 2
+      }
+    }
+  }
+
+  expect_failures = [var.node_pools]
+}
+
+# Release channel clusters cannot turn node auto-upgrade off.
+run "auto_upgrade_false_is_rejected" {
+  command = plan
+
+  variables {
+    node_pools = {
+      platform-pool = {
+        machine_type = "e2-standard-4"
+        min_count    = 1
+        max_count    = 2
+        auto_upgrade = false
+      }
+    }
+  }
+
+  expect_failures = [var.node_pools]
+}
