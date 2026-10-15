@@ -55,6 +55,18 @@ All examples are kept under `docs/examples`:
 - `docs/examples/cloud/gcp`
 - `docs/examples/kubernetes/helm-nginx`
 
+## Versioning and releases
+
+Pin a released tag rather than `main`:
+
+```hcl
+source = "git::https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules.git//modules/<path>?ref=vX.Y.Z"
+```
+
+Versions come from Conventional Commit PR titles, because PRs are squash-merged: `feat` bumps the minor version, `fix` bumps the patch version, and `!` marks a breaking change (which bumps the minor version while the repo is pre-1.0).
+
+release-please keeps a release PR open on `main`. Merging it creates the tag, the GitHub Release and the `CHANGELOG.md` entry.
+
 ## Contributing
 
 See `CONTRIBUTING.md` for contribution workflow and quality gates.
