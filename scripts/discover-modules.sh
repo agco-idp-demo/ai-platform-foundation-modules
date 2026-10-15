@@ -15,12 +15,12 @@ test_modules="$all_test_modules"
 
 if [ "$EVENT_NAME" = "pull_request" ]; then
   changed_files=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
-  # changes outside modules/ can affect every module, so keep a full run
-  global_changes=$(echo "$changed_files" | grep -v '^modules/' || true)
+  # shared tooling can affect every module, so keep a full run; other files outside modules/ (docs, templates) are ignored
+  global_changes=$(echo "$changed_files" | grep -E '^(scripts/|tests/|Makefile$|\.tflint\.hcl$|\.checkov\.yaml$|trivy\.yaml$|\.github/workflows/ci\.yml$)' || true)
 
   if [ -z "$global_changes" ]; then
     scope="scoped"
-    reason="pull_request diff only touches modules/**"
+    reason="pull_request diff does not touch shared tooling"
     modules=$(echo "$all_modules" | while read -r m; do
       if [ -n "$m" ] && echo "$changed_files" | grep -q "^$m/"; then echo "$m"; fi
     done)
@@ -28,7 +28,7 @@ if [ "$EVENT_NAME" = "pull_request" ]; then
       if [ -n "$m" ] && echo "$changed_files" | grep -q "^$m/"; then echo "$m"; fi
     done)
   else
-    reason="pull_request diff touches shared files outside modules/**"
+    reason="pull_request diff touches shared tooling (scripts, tests, Makefile, lint/policy config, ci.yml)"
   fi
 fi
 

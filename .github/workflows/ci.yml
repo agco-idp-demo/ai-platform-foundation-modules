@@ -2,14 +2,6 @@ name: CI
 
 on:
   pull_request:
-    paths:
-      - 'modules/**'
-      - 'scripts/**'
-      - 'tests/**'
-      - '.github/workflows/ci.yml'
-      - 'Makefile'
-      - '.tflint.hcl'
-      - '.checkov.yaml'
   push:
     branches:
       - main
