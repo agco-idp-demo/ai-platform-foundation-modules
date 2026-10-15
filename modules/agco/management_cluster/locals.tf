@@ -9,6 +9,12 @@ locals {
       autoscaling     = true
       total_min_count = p.min_count
       total_max_count = p.max_count
+      # Per zone, at creation only. Without it the Google module starts each zone at 1 node and
+      # the autoscaler only grows the pool when pods are pending, so it can sit below min_count.
+      initial_node_count = coalesce(
+        p.initial_node_count,
+        length(p.node_locations) > 0 ? ceil(p.min_count / length(p.node_locations)) : 1,
+      )
       location_policy = p.location_policy
       disk_size_gb    = p.disk_size_gb
       disk_type       = p.disk_type

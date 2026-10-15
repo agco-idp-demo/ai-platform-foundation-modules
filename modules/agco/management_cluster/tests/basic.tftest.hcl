@@ -75,6 +75,11 @@ run "pool_matches_current_cluster" {
   }
 
   assert {
+    condition     = local.node_pools[0].initial_node_count == 2
+    error_message = "With min_count 4 over two zones the pool must start at 2 nodes per zone (4 total)."
+  }
+
+  assert {
     condition     = local.node_pools[0].disk_type == "pd-balanced" && local.node_pools[0].disk_size_gb == 100
     error_message = "Disk defaults must match the current cluster (100 GB pd-balanced)."
   }
@@ -255,4 +260,26 @@ run "auto_upgrade_false_is_rejected" {
   }
 
   expect_failures = [var.node_pools]
+}
+
+# An explicit initial_node_count wins over the computed one.
+run "explicit_initial_node_count_is_used" {
+  command = plan
+
+  variables {
+    node_pools = {
+      platform-pool = {
+        machine_type       = "e2-standard-4"
+        node_locations     = ["europe-west3-a", "europe-west3-b"]
+        min_count          = 4
+        max_count          = 6
+        initial_node_count = 3
+      }
+    }
+  }
+
+  assert {
+    condition     = local.node_pools[0].initial_node_count == 3
+    error_message = "An explicit initial_node_count must be passed through unchanged."
+  }
 }

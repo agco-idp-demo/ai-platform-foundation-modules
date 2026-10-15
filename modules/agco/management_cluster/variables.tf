@@ -139,6 +139,7 @@ variable "addons" {
     gce_pd_csi_driver          = optional(bool, true)
     filestore_csi_driver       = optional(bool, false)
     dns_cache                  = optional(bool, true)
+    gcs_fuse_csi_driver        = optional(bool, false)
   })
   default = {}
 }
@@ -225,6 +226,10 @@ variable "node_pools" {
     disk_type       = optional(string, "pd-balanced")
     image_type      = optional(string, "COS_CONTAINERD")
     spot            = optional(bool, false)
+
+    # Nodes per zone when the pool is created. Null: enough to reach min_count across
+    # node_locations. GKE ignores it after creation.
+    initial_node_count = optional(number)
 
     auto_repair     = optional(bool, true)
     auto_upgrade    = optional(bool, true)

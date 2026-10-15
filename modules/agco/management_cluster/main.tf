@@ -78,6 +78,7 @@ module "gke" {
   gce_pd_csi_driver          = var.addons.gce_pd_csi_driver
   filestore_csi_driver       = var.addons.filestore_csi_driver
   dns_cache                  = var.addons.dns_cache
+  gcs_fuse_csi_driver        = var.addons.gcs_fuse_csi_driver
 
   network_policy          = var.network_policy_enabled
   network_policy_provider = var.network_policy_provider

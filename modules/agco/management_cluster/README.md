@@ -82,7 +82,7 @@ module "management_cluster" {
 | `release_channel` | `REGULAR` | `RAPID`, `REGULAR` or `STABLE` |
 | `maintenance_window` | Sunday 02:00–06:00 UTC | `start_time`, `end_time`, `recurrence` |
 | `deletion_protection` | `true` | |
-| `addons` | HPA, HTTP LB, PD CSI, DNS cache on; Filestore CSI off | `horizontal_pod_autoscaling`, `http_load_balancing`, `gce_pd_csi_driver`, `filestore_csi_driver`, `dns_cache` |
+| `addons` | HPA, HTTP LB, PD CSI, DNS cache on; Filestore CSI, GCS FUSE CSI off | `horizontal_pod_autoscaling`, `http_load_balancing`, `gce_pd_csi_driver`, `filestore_csi_driver`, `dns_cache`, `gcs_fuse_csi_driver` (mount Cloud Storage buckets as volumes) |
 | `network_policy_enabled` | `true` | Changing it on a running cluster recreates every node |
 | `network_policy_provider` | `CALICO` | |
 | `security_posture` | `BASIC` / `VULNERABILITY_DISABLED` | `mode`, `vulnerability_mode` |
@@ -104,6 +104,7 @@ module "management_cluster" {
 | `disk_type` | `pd-balanced` |
 | `image_type` | `COS_CONTAINERD` |
 | `spot` | `false` |
+| `initial_node_count` | `ceil(min_count / zones)` per zone, or `1` with no `node_locations` | At creation only; GKE ignores later changes |
 | `auto_repair` | `true` |
 | `auto_upgrade` | `true` (must be `true`: the cluster is always in a release channel, where GKE requires it) |
 | `max_surge`, `max_unavailable` | `1`, `0` |
