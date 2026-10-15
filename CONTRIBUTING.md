@@ -20,3 +20,4 @@
 - `docs/examples` usage is updated when module interfaces change.
 - New modules include baseline tests and policy clean output.
 - CI workflows pass.
+- PR title follows Conventional Commits (`type(scope)!: summary`, for example `feat(gcp): add cloud run module`). PRs are squash-merged and release-please derives versions from the title; the `pr-title` check enforces it.
