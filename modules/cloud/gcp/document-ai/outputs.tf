@@ -17,10 +17,10 @@
 
 output "processor_id" {
   description = "The full Document AI processor path ID."
-  value       = module.document_ai.processor_id
+  value       = google_document_ai_processor.this.id
 }
 
 output "processor_name" {
   description = "The resource name of the Document AI processor."
-  value       = module.document_ai.processor_name
+  value       = google_document_ai_processor.this.name
 }

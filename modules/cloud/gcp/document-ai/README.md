@@ -46,18 +46,18 @@ output "document_ai_processor_name" {
 
 | Name | Version |
 |------|---------|
+| <a name="provider_google"></a> [google](#provider\_google) | >= 5.26.0, < 8 |
 | <a name="provider_random"></a> [random](#provider\_random) | >= 3.0, < 4 |
 
 ## Modules
 
-| Name | Source | Version |
-|------|--------|---------|
-| <a name="module_document_ai"></a> [document\_ai](#module\_document\_ai) | GoogleCloudPlatform/document-ai/google | 0.0.1 |
+No modules.
 
 ## Resources
 
 | Name | Type |
 |------|------|
+| [google_document_ai_processor.this](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/document_ai_processor) | resource |
 | [random_string.processor_suffix](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/string) | resource |
 
 ## Inputs

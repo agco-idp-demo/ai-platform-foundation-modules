@@ -25,13 +25,18 @@ locals {
   processor_display_name = join("-", compact([var.processor_display_name, var.env, random_string.processor_suffix.result]))
 }
 
-module "document_ai" {
-  source  = "GoogleCloudPlatform/document-ai/google"
-  version = "0.0.1"
+# The processor used to live in the GoogleCloudPlatform/document-ai/google registry
+# module (capped at google < 7). Moving it keeps the existing processors in state
+# instead of destroying and recreating them.
+moved {
+  from = module.document_ai.google_document_ai_processor.processor
+  to   = google_document_ai_processor.this
+}
 
-  project_id             = var.project_id
-  processor_location     = var.location
-  processor_display_name = local.processor_display_name
-  processor_type         = var.processor_type
-  kms_key_name           = var.kms_key_name == "" ? null : var.kms_key_name
+resource "google_document_ai_processor" "this" {
+  project      = var.project_id
+  location     = var.location
+  display_name = local.processor_display_name
+  type         = var.processor_type
+  kms_key_name = var.kms_key_name == "" ? null : var.kms_key_name
 }
