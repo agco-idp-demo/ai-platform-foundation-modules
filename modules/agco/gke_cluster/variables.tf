@@ -239,6 +239,12 @@ variable "node_pools" {
     enable_secure_boot          = optional(bool, true)
     enable_integrity_monitoring = optional(bool, true)
 
+    # GPUs per node, e.g. nvidia-l4 on g2 machines. 0: no GPU. GKE installs the driver and taints
+    # the nodes nvidia.com/gpu=present:NoSchedule.
+    accelerator_type   = optional(string, "")
+    accelerator_count  = optional(number, 0)
+    gpu_driver_version = optional(string, "LATEST")
+
     labels = optional(map(string), {})
     taints = optional(list(object({
       key    = string
@@ -264,9 +270,29 @@ variable "node_pools" {
     error_message = "auto_upgrade must be true: the cluster is always in a release channel, where GKE requires node auto-upgrade."
   }
 
+  # GKE taints GPU nodes nvidia.com/gpu=present:NoSchedule when the cluster also has non-GPU
+  # pools, so an untainted GPU pool does not count. In a GPU-only cluster GKE adds no such taint.
   validation {
-    condition     = anytrue([for p in var.node_pools : length(p.taints) == 0])
-    error_message = "At least one node pool must have no taints: GKE system pods would have nowhere to run."
+    condition = (
+      anytrue([for p in var.node_pools : length(p.taints) == 0 && p.accelerator_count == 0]) ||
+      alltrue([for p in var.node_pools : p.accelerator_count > 0 && length(p.taints) == 0])
+    )
+    error_message = "At least one non-GPU node pool must have no taints: GKE system pods would have nowhere to run."
+  }
+
+  validation {
+    condition     = alltrue([for p in var.node_pools : p.accelerator_count >= 0 && floor(p.accelerator_count) == p.accelerator_count])
+    error_message = "accelerator_count must be a whole number, 0 or above."
+  }
+
+  validation {
+    condition     = alltrue([for p in var.node_pools : p.accelerator_count == 0 || p.accelerator_type != ""])
+    error_message = "accelerator_type is required when accelerator_count is above 0."
+  }
+
+  validation {
+    condition     = alltrue([for p in var.node_pools : contains(["DEFAULT", "LATEST", "INSTALLATION_DISABLED"], p.gpu_driver_version)])
+    error_message = "gpu_driver_version must be DEFAULT, LATEST or INSTALLATION_DISABLED."
   }
 
   # The Google module merges the "all" entry of its per-pool label and taint maps into every

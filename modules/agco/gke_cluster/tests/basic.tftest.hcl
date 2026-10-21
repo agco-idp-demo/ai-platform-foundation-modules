@@ -1,4 +1,4 @@
-# Contract tests for the management_cluster module.
+# Contract tests for the gke_cluster module.
 #
 # mock_provider is required: the Validate workflow has no GCP credentials, so a
 # real provider would fail to configure. The kubernetes and random providers are
@@ -282,4 +282,164 @@ run "explicit_initial_node_count_is_used" {
     condition     = local.node_pools[0].initial_node_count == 3
     error_message = "An explicit initial_node_count must be passed through unchanged."
   }
+}
+
+# A pool without GPU fields must reach the Google module with a count of 0, so no
+# guest_accelerator block is added and existing pools do not change.
+run "pool_without_gpu_has_no_accelerator" {
+  command = plan
+
+  assert {
+    condition     = local.node_pools[0].accelerator_count == 0 && local.node_pools[0].accelerator_type == ""
+    error_message = "A pool without GPU fields must pass accelerator_count 0 and an empty accelerator_type."
+  }
+}
+
+run "gpu_pool_is_passed_through" {
+  command = plan
+
+  variables {
+    node_pools = {
+      system-pool = {
+        machine_type = "e2-standard-2"
+        min_count    = 1
+        max_count    = 2
+      }
+      gpu-pool = {
+        machine_type      = "g2-standard-8"
+        min_count         = 0
+        max_count         = 2
+        spot              = true
+        accelerator_type  = "nvidia-l4"
+        accelerator_count = 1
+      }
+    }
+  }
+
+  assert {
+    condition = anytrue([
+      for p in local.node_pools : p.name == "gpu-pool" && p.accelerator_type == "nvidia-l4" && p.accelerator_count == 1 && p.gpu_driver_version == "LATEST" && p.spot
+    ])
+    error_message = "The GPU pool must reach the Google module with its accelerator, the LATEST driver and spot."
+  }
+}
+
+run "gpu_count_without_type_is_rejected" {
+  command = plan
+
+  variables {
+    node_pools = {
+      gpu-pool = {
+        machine_type      = "g2-standard-8"
+        min_count         = 0
+        max_count         = 2
+        accelerator_count = 1
+      }
+    }
+  }
+
+  expect_failures = [var.node_pools]
+}
+
+run "unknown_gpu_driver_version_is_rejected" {
+  command = plan
+
+  variables {
+    node_pools = {
+      gpu-pool = {
+        machine_type       = "g2-standard-8"
+        min_count          = 0
+        max_count          = 2
+        accelerator_type   = "nvidia-l4"
+        accelerator_count  = 1
+        gpu_driver_version = "535"
+      }
+    }
+  }
+
+  expect_failures = [var.node_pools]
+}
+
+# GKE taints GPU nodes when non-GPU pools exist, so an untainted GPU pool cannot host system pods.
+run "tainted_cpu_pool_with_untainted_gpu_pool_is_rejected" {
+  command = plan
+
+  variables {
+    node_pools = {
+      platform-pool = {
+        machine_type = "e2-standard-4"
+        min_count    = 1
+        max_count    = 2
+        taints       = [{ key = "workload", value = "platform", effect = "NO_SCHEDULE" }]
+      }
+      gpu-pool = {
+        machine_type      = "g2-standard-8"
+        min_count         = 0
+        max_count         = 2
+        accelerator_type  = "nvidia-l4"
+        accelerator_count = 1
+        taints            = []
+      }
+    }
+  }
+
+  expect_failures = [var.node_pools]
+}
+
+# A GPU-only cluster gets no GKE GPU taint, so an untainted GPU pool is enough.
+run "gpu_only_cluster_is_allowed" {
+  command = plan
+
+  variables {
+    node_pools = {
+      gpu-pool = {
+        machine_type      = "g2-standard-8"
+        min_count         = 1
+        max_count         = 2
+        accelerator_type  = "nvidia-l4"
+        accelerator_count = 1
+      }
+    }
+  }
+
+  assert {
+    condition     = local.node_pools[0].accelerator_count == 1
+    error_message = "A GPU-only cluster with an untainted pool must be accepted."
+  }
+}
+
+run "negative_accelerator_count_is_rejected" {
+  command = plan
+
+  variables {
+    node_pools = {
+      gpu-pool = {
+        machine_type      = "g2-standard-8"
+        min_count         = 0
+        max_count         = 2
+        accelerator_type  = "nvidia-l4"
+        accelerator_count = -1
+      }
+    }
+  }
+
+  expect_failures = [var.node_pools]
+}
+
+run "fractional_accelerator_count_is_rejected" {
+  command = plan
+
+  variables {
+    node_pools = {
+      gpu-pool = {
+        machine_type      = "g2-standard-8"
+        min_count         = 0
+        max_count         = 2
+        accelerator_type  = "nvidia-l4"
+        accelerator_count = 0.5
+      }
+    }
+  }
+
+  expect_failures = [var.node_pools]
 }

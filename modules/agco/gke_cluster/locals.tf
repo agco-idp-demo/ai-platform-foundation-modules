@@ -28,6 +28,11 @@ locals {
 
       enable_secure_boot          = p.enable_secure_boot
       enable_integrity_monitoring = p.enable_integrity_monitoring
+
+      # The Google module adds the guest_accelerator block only when the count is above 0.
+      accelerator_type   = p.accelerator_type
+      accelerator_count  = p.accelerator_count
+      gpu_driver_version = p.gpu_driver_version
     }
   ]
 

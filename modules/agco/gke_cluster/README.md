@@ -1,6 +1,6 @@
-# AGCO Management Cluster
+# AGCO GKE Cluster
 
-Creates an AGCO management GKE cluster on Google's
+Creates an AGCO GKE cluster on Google's
 [`kubernetes-engine` private-cluster module](https://registry.terraform.io/modules/terraform-google-modules/kubernetes-engine/google/latest/submodules/private-cluster)
 (pinned to `45.0.0`).
 
@@ -9,7 +9,7 @@ Most settings are inputs; a small security and bootstrap baseline is fixed (see
 cluster (`agco-dt-aiplatform-tst-gke`), but callers should pass the values explicitly (from
 Terragrunt) so the deployed configuration can be read from the caller.
 
-A runnable example is in [`docs/examples/agco/management_cluster`](../../../docs/examples/agco/management_cluster).
+A runnable example is in [`docs/examples/agco/gke_cluster`](../../../docs/examples/agco/gke_cluster).
 
 ## What it sets
 
@@ -36,8 +36,8 @@ on.
 ## Usage
 
 ```hcl
-module "management_cluster" {
-  source = "git::https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules.git//modules/agco/management_cluster?ref=<tag>"
+module "gke_cluster" {
+  source = "git::https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules.git//modules/agco/gke_cluster?ref=<tag>"
 
   project_id            = "prj-t-ai-plt-mgmt-asig"
   environment           = "tst"
@@ -109,6 +109,8 @@ module "management_cluster" {
 | `auto_upgrade` | `true` (must be `true`: the cluster is always in a release channel, where GKE requires it) |
 | `max_surge`, `max_unavailable` | `1`, `0` |
 | `enable_secure_boot`, `enable_integrity_monitoring` | `true` |
+| `accelerator_type`, `accelerator_count` | `""`, `0` (no GPU). Type is required when count is above 0, e.g. `nvidia-l4` on `g2-standard-*` |
+| `gpu_driver_version` | `LATEST` (`DEFAULT`, `LATEST` or `INSTALLATION_DISABLED`) |
 | `labels` | `{}` |
 | `taints` | `[]` |
 
@@ -116,8 +118,12 @@ The map key is the pool name. GKE cannot rename a pool, so changing a key replac
 
 ⚠ At least one pool must have no taints. GKE's system pods (kube-dns, konnectivity-agent) cannot
 tolerate custom taints and will not schedule; tainting the only pool took the test cluster down on
-2026-08-30. The module rejects a configuration where every pool is tainted. Add an untainted pool
+2026-08-30. The module rejects a configuration where every non-GPU pool is tainted (GKE taints GPU nodes when
+non-GPU pools exist; a GPU-only cluster is allowed). Add an untainted pool
 first, then taint the other one.
+
+GPU pools: GKE installs the driver and taints the nodes `nvidia.com/gpu=present:NoSchedule`, so
+GPU workloads need that toleration and a `nvidia.com/gpu` resource request.
 
 `all` cannot be used as a pool name: the Google module applies the `all` entry of its label and
 taint maps to every pool.

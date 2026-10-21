@@ -59,8 +59,8 @@ provider "google" {
   region  = var.region
 }
 
-module "management_cluster" {
-  source = "../../../../modules/agco/management_cluster"
+module "gke_cluster" {
+  source = "../../../../modules/agco/gke_cluster"
 
   project_id   = var.project_id
   region       = var.region
@@ -95,9 +95,9 @@ module "management_cluster" {
 }
 
 output "cluster_name" {
-  value = module.management_cluster.cluster_name
+  value = module.gke_cluster.cluster_name
 }
 
 output "endpoint_dns" {
-  value = module.management_cluster.endpoint_dns
+  value = module.gke_cluster.endpoint_dns
 }
