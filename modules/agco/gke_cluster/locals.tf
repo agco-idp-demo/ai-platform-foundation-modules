@@ -1,7 +1,7 @@
 locals {
   # The Google module takes node pools as a list of maps, with labels and taints passed
   # separately per pool name.
-  node_pools = [
+  node_pool_list = [
     for name, p in var.node_pools : {
       name            = name
       machine_type    = p.machine_type
@@ -35,6 +35,15 @@ locals {
       gpu_driver_version = p.gpu_driver_version
     }
   ]
+
+  # The Google module builds the temporary default-pool from the first pool in the list, in every
+  # cluster zone. On-demand, non-GPU pools go first so a spot or GPU machine type, which may have
+  # no capacity in some zone, cannot block cluster creation. Pools are keyed by name, so the order
+  # does not replace any pool.
+  node_pools = concat(
+    [for p in local.node_pool_list : p if !p.spot && p.accelerator_count == 0],
+    [for p in local.node_pool_list : p if p.spot || p.accelerator_count > 0],
+  )
 
   node_pools_labels = merge(
     { all = { env = var.environment } },

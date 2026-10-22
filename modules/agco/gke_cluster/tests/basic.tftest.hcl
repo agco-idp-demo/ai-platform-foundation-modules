@@ -443,3 +443,39 @@ run "fractional_accelerator_count_is_rejected" {
 
   expect_failures = [var.node_pools]
 }
+
+# The Google module builds the temporary default-pool from the first pool. A spot C3 pool sorted
+# first by name blocked cluster creation on a zonal stockout on 2026-10-21.
+run "on_demand_pool_is_first" {
+  command = plan
+
+  variables {
+    node_pools = {
+      cpu-pool = {
+        machine_type = "c3-standard-8"
+        min_count    = 0
+        max_count    = 4
+        spot         = true
+        taints       = [{ key = "node_role", value = "cpu", effect = "NO_SCHEDULE" }]
+      }
+      gpu-pool = {
+        machine_type      = "g2-standard-8"
+        min_count         = 0
+        max_count         = 2
+        accelerator_type  = "nvidia-l4"
+        accelerator_count = 1
+        taints            = [{ key = "node_role", value = "gpu", effect = "NO_SCHEDULE" }]
+      }
+      system-pool = {
+        machine_type = "e2-standard-2"
+        min_count    = 2
+        max_count    = 3
+      }
+    }
+  }
+
+  assert {
+    condition     = local.node_pools[0].name == "system-pool" && length(local.node_pools) == 3
+    error_message = "An on-demand, non-GPU pool must come first, and no pool may be dropped."
+  }
+}
