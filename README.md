@@ -38,9 +38,9 @@ scripts/                  Local command wrappers
 Each module should include:
 
 - `main.tf`
-- `variables.tf`
-- `outputs.tf`
-- `versions.tf`
+- `_variables.tf`
+- `_outputs.tf`
+- `_versions.tf`
 - `README.md`
 - `tests/*.tftest.hcl`
 

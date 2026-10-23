@@ -98,7 +98,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .terraform.d/plugin-cache
-          key: tf-plugins-${{ runner.os }}-${{ hashFiles(format('{0}/versions.tf', matrix.module)) }}
+          key: tf-plugins-${{ runner.os }}-${{ hashFiles(format('{0}/*versions.tf', matrix.module)) }}
 
       - run: mkdir -p "$TF_PLUGIN_CACHE_DIR"
 
@@ -131,7 +131,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .terraform.d/plugin-cache
-          key: tf-plugins-${{ runner.os }}-${{ hashFiles(format('{0}/versions.tf', matrix.module)) }}
+          key: tf-plugins-${{ runner.os }}-${{ hashFiles(format('{0}/*versions.tf', matrix.module)) }}
 
       - run: mkdir -p "$TF_PLUGIN_CACHE_DIR"
 
