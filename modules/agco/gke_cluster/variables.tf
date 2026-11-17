@@ -156,6 +156,17 @@ variable "network_policy_provider" {
   default     = "CALICO"
 }
 
+variable "gateway_api_channel" {
+  description = "Gateway API on the cluster: CHANNEL_STANDARD or CHANNEL_DISABLED. null leaves it unset (off). GKE installs and manages the Gateway API CRDs."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = contains(["CHANNEL_STANDARD", "CHANNEL_DISABLED"], coalesce(var.gateway_api_channel, "CHANNEL_DISABLED"))
+    error_message = "gateway_api_channel must be CHANNEL_STANDARD, CHANNEL_DISABLED or null."
+  }
+}
+
 variable "security_posture" {
   description = "Security posture mode (DISABLED, BASIC, ENTERPRISE) and vulnerability scanning mode (VULNERABILITY_DISABLED, VULNERABILITY_BASIC, VULNERABILITY_ENTERPRISE)."
   type = object({

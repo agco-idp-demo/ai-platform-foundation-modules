@@ -83,6 +83,8 @@ module "gke" {
   network_policy          = var.network_policy_enabled
   network_policy_provider = var.network_policy_provider
 
+  gateway_api_channel = var.gateway_api_channel
+
   security_posture_mode               = var.security_posture.mode
   security_posture_vulnerability_mode = var.security_posture.vulnerability_mode
 

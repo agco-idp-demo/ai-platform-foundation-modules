@@ -85,6 +85,7 @@ module "gke_cluster" {
 | `addons` | HPA, HTTP LB, PD CSI, DNS cache on; Filestore CSI, GCS FUSE CSI off | `horizontal_pod_autoscaling`, `http_load_balancing`, `gce_pd_csi_driver`, `filestore_csi_driver`, `dns_cache`, `gcs_fuse_csi_driver` (mount Cloud Storage buckets as volumes) |
 | `network_policy_enabled` | `true` | Changing it on a running cluster recreates every node |
 | `network_policy_provider` | `CALICO` | |
+| `gateway_api_channel` | `null` (off) | `CHANNEL_STANDARD` or `CHANNEL_DISABLED`. GKE installs and manages the Gateway API CRDs; no chart may install its own |
 | `security_posture` | `BASIC` / `VULNERABILITY_DISABLED` | `mode`, `vulnerability_mode` |
 | `enable_managed_prometheus` | `true` | Billed per sample |
 | `logging_enabled_components` | `["SYSTEM_COMPONENTS", "WORKLOADS"]` | |

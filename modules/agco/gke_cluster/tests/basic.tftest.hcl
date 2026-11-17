@@ -192,6 +192,16 @@ run "unknown_release_channel_is_rejected" {
   expect_failures = [var.release_channel]
 }
 
+run "unknown_gateway_api_channel_is_rejected" {
+  command = plan
+
+  variables {
+    gateway_api_channel = "CHANNEL_EXPERIMENTAL"
+  }
+
+  expect_failures = [var.gateway_api_channel]
+}
+
 run "empty_labels_are_rejected" {
   command = plan
 
