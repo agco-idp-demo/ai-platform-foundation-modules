@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/compare/v0.1.0...v0.2.0) (2026-12-02)
+
+
+### Features
+
+* **ml-modeling-gp:** add optional Voxel 51 raw-images bucket IAM bridge ([#57](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/issues/57)) ([46e85af](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/commit/46e85af540f82c89148daa9284de8bdbd3e7370b))
+
 ## [0.1.0](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/compare/v0.0.1...v0.1.0) (2026-11-17)
 
 
