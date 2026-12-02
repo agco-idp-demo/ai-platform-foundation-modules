@@ -15,10 +15,10 @@ service_accounts = [
     permissions  = []
   },
   {
-    account_id   = "sa-ml-runner"
+    account_id   = "ml-modeling-sa"
     display_name = "Tenant ML Runner SA"
     description  = "Dedicated Google Service Account for tenant ML model training, evaluation, and pipeline runner execution."
-    ksa_name     = "ksa-ml-runner"
+    ksa_name     = "ml-modeling-ksa"
     permissions  = ["roles/aiplatform.user"]
   }
 ]
@@ -94,7 +94,7 @@ storage_buckets = {
 #     artifacts_bucket_key           = "artifacts"
 #     artifacts_bucket_name          = ""
 #     secret_id                      = "mlflow-tracking-uri"
-#     ml_runner_sa_account_id        = "sa-ml-runner"
+#     ml_runner_sa_account_id        = "ml-modeling-sa"
 #     cluster_accessor_sa_account_id = "sa-shared-gke-accessor"
 #   }
 # }

@@ -2,7 +2,7 @@
 
 # Basic ML Modeling Tenant Module Example
 
-This example demonstrates how to deploy the `ml-modeling-tenant` module via `.tfvars` to provision Google Service Accounts (`sa-cluster-accessor`, `sa-ml-runner`), configure optional Workload Identity bindings for the central shared GKE cluster, provision parameterized multi-bucket Cloud Storage (`raw-images`, `artifacts`, `telemetry`) with retention policies, lifecycle rules, and FinOps labels, and configure Central MLflow server integrations.
+This example demonstrates how to deploy the `ml-modeling-gp` module via `.tfvars` to provision Google Service Accounts (`sa-cluster-accessor`, `ml-modeling-sa`), configure optional Workload Identity bindings for the central shared GKE cluster, provision parameterized multi-bucket Cloud Storage (`raw-images`, `artifacts`, `telemetry`) with retention policies, lifecycle rules, and FinOps labels, and configure Central MLflow server integrations.
 
 ## Requirements
 

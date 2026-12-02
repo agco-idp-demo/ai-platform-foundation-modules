@@ -2,5 +2,5 @@
 # representation for any use or purpose. Your use of it is subject to your
 # agreement with Google.
 
-# ML Modeling Tenant Module (`ml-modeling-tenant`)
+# ML Modeling Golden Path Module (`ml-modeling-gp`)
 # This module orchestrates parameterized multi-bucket Cloud Storage (`storage.tf`), shared GKE cluster accessor identities, tenant workload service accounts (`sa.tf`), and central MLflow integration (`mlflow.tf`).

@@ -1,12 +1,12 @@
 > Copyright 2026 Google. This software is provided as-is, without warranty or representation for any use or purpose. Your use of it is subject to your agreement with Google.
 
-# ML Modeling Tenant Module (`ml-modeling-tenant`)
+# ML Modeling Golden Path Module (`ml-modeling-gp`)
 
 This Terraform module provisions and configures the core tenant foundation for AGCO AI platform workloads in a flat module layout (`locals.tf`, `storage.tf`, `sa.tf`, `mlflow.tf`). It handles:
 1. **Parameterized Multi-Bucket Cloud Storage** (`for_each` over `var.storage_buckets` with security guardrails, retention policies, lifecycle rules, CMEK encryption, and label merging).
 2. **Parameterized Service Accounts & IAM** (with modular list-of-objects support).
 3. **Shared Services GKE Cluster Accessor Identity** (Workload Identity keyless authentication for GKE workloads when `gke_hub_project_id` is configured).
-4. **Central MLflow Server Integration & Model Artifact Storage** (`for_each` over `var.mlflow_integrations` for cross-project bucket IAM for central MLflow and `sa-ml-runner` on the model artifacts bucket, plus `mlflow-tracking-uri` Secret Manager container and accessor IAM bindings).
+4. **Central MLflow Server Integration & Model Artifact Storage** (`for_each` over `var.mlflow_integrations` for cross-project bucket IAM for central MLflow and `ml-modeling-sa` on the model artifacts bucket, plus `mlflow-tracking-uri` Secret Manager container and accessor IAM bindings).
 
 ## Prerequisites
 
@@ -18,15 +18,15 @@ This Terraform module provisions and configures the core tenant foundation for A
 
 - **Parameterized Multi-Bucket Cloud Storage (`storage.tf`)**: Provisions `google_storage_bucket.buckets` via `for_each = var.storage_buckets` (default `{}`). Enforces `uniform_bucket_level_access = true`, `public_access_prevention = "enforced"`, and `force_destroy = false` by default; converts `retention_period_days` into seconds (`retention_period_days * 86400`); renders dynamic `lifecycle_rule` blocks with a 7-day `AbortIncompleteMultipartUpload` fallback when `lifecycle_rules` is empty; supports optional CMEK encryption (`kms_key_name`); and merges module-level `var.labels` with per-bucket `labels`.
 - **Cluster Accessor & Workload Identities (`sa.tf`)**: Provisions dedicated tenant Google Service Accounts, assigns project-level IAM roles, and binds GKE Workload Identity (`roles/iam.workloadIdentityUser`) to Kubernetes Service Accounts in the tenant namespace on `shared-svc-cluster` when `gke_hub_project_id` is provided.
-- **Central MLflow Integration (`mlflow.tf`)**: Provisions MLflow integrations via `for_each = var.mlflow_integrations` (default `{}`). Grants `roles/storage.objectAdmin` on the tenant model artifacts bucket to `central_sa_email` and `ml_runner_sa_account_id` (default `"sa-ml-runner"`), provisions `google_secret_manager_secret` (default `"mlflow-tracking-uri"`) and `google_secret_manager_secret_version` storing `tracking_uri`, and grants `roles/secretmanager.secretAccessor` to `ml_runner_sa_account_id` and `cluster_accessor_sa_account_id` (default `"sa-shared-gke-accessor"`, with automatic fallback to `"sa-cluster-accessor"`).
+- **Central MLflow Integration (`mlflow.tf`)**: Provisions MLflow integrations via `for_each = var.mlflow_integrations` (default `{}`). Grants `roles/storage.objectAdmin` on the tenant model artifacts bucket to `central_sa_email` and `ml_runner_sa_account_id` (default `"ml-modeling-sa"`), provisions `google_secret_manager_secret` (default `"mlflow-tracking-uri"`) and `google_secret_manager_secret_version` storing `tracking_uri`, and grants `roles/secretmanager.secretAccessor` to `ml_runner_sa_account_id` and `cluster_accessor_sa_account_id` (default `"sa-shared-gke-accessor"`, with automatic fallback to `"sa-cluster-accessor"`).
 
 ---
 
 ## Usage
 
 ```hcl
-module "ml_modeling_tenant" {
-  source = "../../modules/ml-modeling-tenant"
+module "ml_modeling_gp" {
+  source = "git::https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules.git//modules/cloud/gcp/ml-modeling-gp?ref=v0.2.0"
 
   project_id         = "prj-ml-vision-defect-test"
   gke_hub_project_id = "prj-ai-platform-hub"
@@ -91,9 +91,9 @@ module "ml_modeling_tenant" {
       permissions  = []
     },
     {
-      # ksa_name omitted -> defaults to account_id
-      account_id   = "sa-ml-runner"
+      account_id   = "ml-modeling-sa"
       display_name = "Tenant ML Runner SA"
+      ksa_name     = "ml-modeling-ksa"
       permissions  = ["roles/aiplatform.user"]
     }
   ]
@@ -104,7 +104,7 @@ module "ml_modeling_tenant" {
       tracking_uri                   = "https://mlflow.platform.agco.internal"
       artifacts_bucket_key           = "artifacts"
       secret_id                      = "mlflow-tracking-uri"
-      ml_runner_sa_account_id        = "sa-ml-runner"
+      ml_runner_sa_account_id        = "ml-modeling-sa"
       cluster_accessor_sa_account_id = "sa-shared-gke-accessor"
     }
   }

@@ -211,7 +211,7 @@ variable "mlflow_integrations" {
     artifacts_bucket_key           = optional(string, "artifacts")
     artifacts_bucket_name          = optional(string, "")
     secret_id                      = optional(string, "mlflow-tracking-uri")
-    ml_runner_sa_account_id        = optional(string, "sa-ml-runner")
+    ml_runner_sa_account_id        = optional(string, "ml-modeling-sa")
     cluster_accessor_sa_account_id = optional(string, "sa-shared-gke-accessor")
     labels                         = optional(map(string), {})
   }))

@@ -29,8 +29,8 @@ variables {
       ksa_name   = "ksa-shared-gke-accessor"
     },
     {
-      account_id  = "sa-ml-runner"
-      ksa_name    = "ksa-ml-runner"
+      account_id  = "ml-modeling-sa"
+      ksa_name    = "ml-modeling-ksa"
       permissions = ["roles/aiplatform.user"]
     }
   ]
@@ -105,7 +105,7 @@ run "verify_ml_modeling_tenant_provisioning" {
   }
 
   assert {
-    condition     = output.workload_identity_members["sa-ml-runner"] == "serviceAccount:prj-ai-platform-hub.svc.id.goog[workspace-prj-ml-vision-test-dev/ksa-ml-runner]"
+    condition     = output.workload_identity_members["ml-modeling-sa"] == "serviceAccount:prj-ai-platform-hub.svc.id.goog[workspace-prj-ml-vision-test-dev/ml-modeling-ksa]"
     error_message = "ML Runner Workload Identity member principal string is incorrect"
   }
 
@@ -290,7 +290,7 @@ run "verify_empty_defaults_and_optional_gke_hub" {
     gke_hub_project_id = ""
     service_accounts = [
       {
-        account_id = "sa-ml-runner"
+        account_id = "ml-modeling-sa"
       }
     ]
     storage_buckets = {}
@@ -302,7 +302,7 @@ run "verify_empty_defaults_and_optional_gke_hub" {
   }
 
   assert {
-    condition     = length(google_service_account_iam_member.workload_identity_bindings) == 0 && output.workload_identity_members["sa-ml-runner"] == null
+    condition     = length(google_service_account_iam_member.workload_identity_bindings) == 0 && output.workload_identity_members["ml-modeling-sa"] == null
     error_message = "GKE Workload Identity bindings must be skipped when gke_hub_project_id is empty"
   }
 
@@ -610,8 +610,8 @@ run "verify_mlflow_full_integration" {
   }
 
   assert {
-    condition     = google_storage_bucket_iam_member.ml_runner_artifacts_admin["central"].bucket == "prj-ml-vision-test-dev-artifacts" && google_storage_bucket_iam_member.ml_runner_artifacts_admin["central"].role == "roles/storage.objectAdmin" && google_storage_bucket_iam_member.ml_runner_artifacts_admin["central"].member == "serviceAccount:sa-ml-runner@prj-ml-vision-test-dev.iam.gserviceaccount.com"
-    error_message = "Tenant sa-ml-runner must be granted roles/storage.objectAdmin on the tenant model artifacts bucket."
+    condition     = google_storage_bucket_iam_member.ml_runner_artifacts_admin["central"].bucket == "prj-ml-vision-test-dev-artifacts" && google_storage_bucket_iam_member.ml_runner_artifacts_admin["central"].role == "roles/storage.objectAdmin" && google_storage_bucket_iam_member.ml_runner_artifacts_admin["central"].member == "serviceAccount:ml-modeling-sa@prj-ml-vision-test-dev.iam.gserviceaccount.com"
+    error_message = "Tenant ml-modeling-sa must be granted roles/storage.objectAdmin on the tenant model artifacts bucket."
   }
 
   assert {
@@ -625,8 +625,8 @@ run "verify_mlflow_full_integration" {
   }
 
   assert {
-    condition     = google_secret_manager_secret_iam_member.mlflow_uri_ml_runner_accessor["central"].secret_id == "mlflow-tracking-uri" && google_secret_manager_secret_iam_member.mlflow_uri_ml_runner_accessor["central"].role == "roles/secretmanager.secretAccessor" && google_secret_manager_secret_iam_member.mlflow_uri_ml_runner_accessor["central"].member == "serviceAccount:sa-ml-runner@prj-ml-vision-test-dev.iam.gserviceaccount.com"
-    error_message = "sa-ml-runner must be granted roles/secretmanager.secretAccessor on mlflow-tracking-uri."
+    condition     = google_secret_manager_secret_iam_member.mlflow_uri_ml_runner_accessor["central"].secret_id == "mlflow-tracking-uri" && google_secret_manager_secret_iam_member.mlflow_uri_ml_runner_accessor["central"].role == "roles/secretmanager.secretAccessor" && google_secret_manager_secret_iam_member.mlflow_uri_ml_runner_accessor["central"].member == "serviceAccount:ml-modeling-sa@prj-ml-vision-test-dev.iam.gserviceaccount.com"
+    error_message = "ml-modeling-sa must be granted roles/secretmanager.secretAccessor on mlflow-tracking-uri."
   }
 
   assert {
@@ -706,7 +706,7 @@ run "verify_mlflow_bucket_name_override_and_cluster_accessor_fallback" {
         account_id = "sa-cluster-accessor"
       },
       {
-        account_id = "sa-ml-runner"
+        account_id = "ml-modeling-sa"
       }
     ]
     mlflow_integrations = {
@@ -778,7 +778,7 @@ run "reject_mlflow_missing_cluster_accessor_sa" {
   variables {
     service_accounts = [
       {
-        account_id = "sa-ml-runner"
+        account_id = "ml-modeling-sa"
       }
     ]
     mlflow_integrations = {
