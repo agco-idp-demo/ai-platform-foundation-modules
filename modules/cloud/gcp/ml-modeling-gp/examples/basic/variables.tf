@@ -148,3 +148,17 @@ variable "mlflow_integrations" {
     error_message = "Each mlflow_integrations.ml_runner_sa_account_id and cluster_accessor_sa_account_id must be a valid GCP service account ID (6-30 lowercase alphanumeric characters and hyphens)."
   }
 }
+
+# --- Voxel 51 Cross-Project Raw Images Data Bridge Configuration ---
+
+variable "voxel_integration" {
+  type = object({
+    enabled                = optional(bool, false)
+    sa_email               = optional(string, "")
+    raw_images_bucket_key  = optional(string, "raw-images")
+    raw_images_bucket_name = optional(string, "")
+  })
+  description = "Optional Voxel 51 cross-project raw-images GCS bucket IAM bridge configuration (disabled by default)."
+  default     = {}
+  nullable    = false
+}

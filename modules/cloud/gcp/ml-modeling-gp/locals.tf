@@ -66,4 +66,20 @@ locals {
   # Select the first integration key alphabetically to populate the primary convenience outputs
   # (mlflow_artifact_root and mlflow_secret_id) when at least one integration is configured.
   _primary_mlflow_key = length(keys(local._resolved_mlflow_configs)) > 0 ? sort(keys(local._resolved_mlflow_configs))[0] : null
+
+  # Resolve Voxel 51 cross-project raw-images GCS bucket bridge inputs.
+  _voxel_bridge_enabled           = var.voxel_integration.enabled
+  _trimmed_voxel_sa_email         = trimspace(var.voxel_integration.sa_email)
+  _trimmed_raw_images_bucket_key  = trimspace(var.voxel_integration.raw_images_bucket_key)
+  _trimmed_raw_images_bucket_name = trimspace(var.voxel_integration.raw_images_bucket_name)
+
+  _resolved_raw_images_bucket_name = (
+    local._trimmed_raw_images_bucket_name != ""
+    ? local._trimmed_raw_images_bucket_name
+    : (
+      contains(keys(var.storage_buckets), local._trimmed_raw_images_bucket_key)
+      ? google_storage_bucket.buckets[local._trimmed_raw_images_bucket_key].name
+      : null
+    )
+  )
 }

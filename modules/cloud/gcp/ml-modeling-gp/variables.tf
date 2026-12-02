@@ -293,3 +293,71 @@ variable "mlflow_integrations" {
     error_message = "Per-integration labels in mlflow_integrations must use valid non-empty GCP label keys and values (lowercase alphanumeric, hyphens, and underscores) and total merged labels per secret must not exceed 64."
   }
 }
+
+# --- Voxel 51 Cross-Project Raw Images Data Bridge Configuration ---
+
+variable "voxel_integration" {
+  type = object({
+    enabled                = optional(bool, false)
+    sa_email               = optional(string, "")
+    raw_images_bucket_key  = optional(string, "raw-images")
+    raw_images_bucket_name = optional(string, "")
+  })
+  description = <<-EOT
+    Optional Voxel 51 cross-project raw-images GCS bucket IAM bridge configuration.
+    Disabled by default. When enabled, grants read-only roles/storage.objectViewer on the tenant's raw images GCS bucket to sa_email:
+      - enabled:                Enable the Voxel 51 raw-images bucket IAM bridge (default false).
+      - sa_email:               Service account email of the Voxel 51 application (required when enabled is true).
+      - raw_images_bucket_key:  Logical key in var.storage_buckets identifying the tenant raw images bucket (default "raw-images").
+      - raw_images_bucket_name: Optional explicit GCS bucket name override when not managed via var.storage_buckets[raw_images_bucket_key].
+  EOT
+  default     = {}
+  nullable    = false
+
+  validation {
+    condition     = !var.voxel_integration.enabled || trimspace(var.voxel_integration.sa_email) != ""
+    error_message = "When voxel_integration.enabled is true, voxel_integration.sa_email must be provided."
+  }
+
+  validation {
+    condition = (
+      trimspace(var.voxel_integration.sa_email) == "" || (
+        can(regex("^[a-z0-9][a-z0-9._-]*[a-z0-9]@[a-z0-9][a-z0-9.-]*\\.gserviceaccount\\.com$", trimspace(var.voxel_integration.sa_email))) &&
+        !strcontains(trimspace(var.voxel_integration.sa_email), "..")
+      )
+    )
+    error_message = "When specified, voxel_integration.sa_email must be a valid lowercase GCP service account email ending in .gserviceaccount.com."
+  }
+
+  validation {
+    condition = (
+      can(regex("^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$", trimspace(var.voxel_integration.raw_images_bucket_key))) &&
+      !strcontains(trimspace(var.voxel_integration.raw_images_bucket_key), "..") &&
+      !strcontains(trimspace(var.voxel_integration.raw_images_bucket_key), "google") &&
+      !strcontains(trimspace(var.voxel_integration.raw_images_bucket_key), "g00gle")
+    )
+    error_message = "voxel_integration.raw_images_bucket_key must be a valid GCS bucket key (3-63 lowercase letters, numbers, hyphens, underscores, or dots; not containing '..', 'google', or 'g00gle')."
+  }
+
+  validation {
+    condition = (
+      trimspace(var.voxel_integration.raw_images_bucket_name) == "" || (
+        can(regex("^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$", trimspace(var.voxel_integration.raw_images_bucket_name))) &&
+        !strcontains(trimspace(var.voxel_integration.raw_images_bucket_name), "..") &&
+        !startswith(trimspace(var.voxel_integration.raw_images_bucket_name), "goog") &&
+        !strcontains(trimspace(var.voxel_integration.raw_images_bucket_name), "google") &&
+        !strcontains(trimspace(var.voxel_integration.raw_images_bucket_name), "g00gle")
+      )
+    )
+    error_message = "When specified, voxel_integration.raw_images_bucket_name must be a valid GCS bucket name (3-63 lowercase letters, numbers, hyphens, underscores, or dots; no gs:// prefix; not containing '..', 'google', or 'g00gle', or starting with 'goog')."
+  }
+
+  validation {
+    condition = (
+      !var.voxel_integration.enabled ||
+      trimspace(var.voxel_integration.raw_images_bucket_name) != "" ||
+      contains(keys(var.storage_buckets), trimspace(var.voxel_integration.raw_images_bucket_key))
+    )
+    error_message = "When voxel_integration.enabled is true, voxel_integration.raw_images_bucket_key must exist in var.storage_buckets or voxel_integration.raw_images_bucket_name must be provided."
+  }
+}

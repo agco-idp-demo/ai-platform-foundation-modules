@@ -6,6 +6,7 @@
 # Enforces uniform bucket-level access (disabling legacy object ACLs) and public access
 # prevention across all buckets to maintain tenant data perimeter isolation.
 resource "google_storage_bucket" "buckets" {
+  # checkov:skip=CKV_GCP_62:GCS object access auditing is enforced via GCP Cloud Audit Logs (Data Access) at the org/project level rather than legacy per-bucket GCS logging sinks.
   for_each = var.storage_buckets
 
   name                        = coalesce(each.value.name, "${var.project_id}-${each.key}")

@@ -2,11 +2,12 @@
 
 # ML Modeling Golden Path Module (`ml-modeling-gp`)
 
-This Terraform module provisions and configures the core tenant foundation for AGCO AI platform workloads in a flat module layout (`locals.tf`, `storage.tf`, `sa.tf`, `mlflow.tf`). It handles:
+This Terraform module provisions and configures the core tenant foundation for AGCO AI platform workloads in a flat module layout (`locals.tf`, `storage.tf`, `sa.tf`, `mlflow.tf`, `voxel51.tf`). It handles:
 1. **Parameterized Multi-Bucket Cloud Storage** (`for_each` over `var.storage_buckets` with security guardrails, retention policies, lifecycle rules, CMEK encryption, and label merging).
 2. **Parameterized Service Accounts & IAM** (with modular list-of-objects support).
 3. **Shared Services GKE Cluster Accessor Identity** (Workload Identity keyless authentication for GKE workloads when `gke_hub_project_id` is configured).
 4. **Central MLflow Server Integration & Model Artifact Storage** (`for_each` over `var.mlflow_integrations` for cross-project bucket IAM for central MLflow and `ml-modeling-sa` on the model artifacts bucket, plus `mlflow-tracking-uri` Secret Manager container and accessor IAM bindings).
+5. **Voxel 51 Cross-Project Raw Images Data Bridge** (`voxel51.tf` — controlled by `var.voxel_integration`; when `enabled = true`, requires `sa_email` and grants read-only `roles/storage.objectViewer` strictly on the tenant's raw images GCS bucket to `sa_email`).
 
 ## Prerequisites
 
@@ -19,6 +20,7 @@ This Terraform module provisions and configures the core tenant foundation for A
 - **Parameterized Multi-Bucket Cloud Storage (`storage.tf`)**: Provisions `google_storage_bucket.buckets` via `for_each = var.storage_buckets` (default `{}`). Enforces `uniform_bucket_level_access = true`, `public_access_prevention = "enforced"`, and `force_destroy = false` by default; converts `retention_period_days` into seconds (`retention_period_days * 86400`); renders dynamic `lifecycle_rule` blocks with a 7-day `AbortIncompleteMultipartUpload` fallback when `lifecycle_rules` is empty; supports optional CMEK encryption (`kms_key_name`); and merges module-level `var.labels` with per-bucket `labels`.
 - **Cluster Accessor & Workload Identities (`sa.tf`)**: Provisions dedicated tenant Google Service Accounts, assigns project-level IAM roles, and binds GKE Workload Identity (`roles/iam.workloadIdentityUser`) to Kubernetes Service Accounts in the tenant namespace on `shared-svc-cluster` when `gke_hub_project_id` is provided.
 - **Central MLflow Integration (`mlflow.tf`)**: Provisions MLflow integrations via `for_each = var.mlflow_integrations` (default `{}`). Grants `roles/storage.objectAdmin` on the tenant model artifacts bucket to `central_sa_email` and `ml_runner_sa_account_id` (default `"ml-modeling-sa"`), provisions `google_secret_manager_secret` (default `"mlflow-tracking-uri"`) and `google_secret_manager_secret_version` storing `tracking_uri`, and grants `roles/secretmanager.secretAccessor` to `ml_runner_sa_account_id` and `cluster_accessor_sa_account_id` (default `"sa-shared-gke-accessor"`, with automatic fallback to `"sa-cluster-accessor"`).
+- **Voxel 51 Cross-Project Raw Images Data Bridge (`voxel51.tf`)**: Controlled by `var.voxel_integration` (default `{ enabled = false }`). When `enabled = true`, requires a valid `sa_email` and provisions an additive `google_storage_bucket_iam_member` granting `roles/storage.objectViewer` strictly on the tenant raw images GCS bucket (`raw_images_bucket_key`, default `"raw-images"`, or explicit `raw_images_bucket_name` override) to `serviceAccount:${var.voxel_integration.sa_email}`.
 
 ---
 
@@ -31,6 +33,11 @@ module "ml_modeling_gp" {
   project_id         = "prj-ml-vision-defect-test"
   gke_hub_project_id = "prj-ai-platform-hub"
   default_location   = "US"
+
+  voxel_integration = {
+    enabled  = true
+    sa_email = "sa-voxel@prj-ai-platform-hub.iam.gserviceaccount.com"
+  }
 
   labels = {
     cost_center   = "cc-1042"
@@ -125,6 +132,7 @@ module "ml_modeling_gp" {
 | `labels` | Module-level GCP labels merged onto all provisioned storage buckets and secrets (can be extended or overridden per resource) | `map(string)` | `{}` | no |
 | `storage_buckets` | Map of GCS bucket configurations keyed by logical bucket identifier. Defaults to `{}` (no buckets provisioned) | `map(object({...}))` | `{}` | no |
 | `mlflow_integrations` | Map of Central MLflow integration configurations keyed by logical integration identifier (`central_sa_email`, `tracking_uri`, optional `artifacts_bucket_key`, `artifacts_bucket_name`, `secret_id`, `ml_runner_sa_account_id`, `cluster_accessor_sa_account_id`, `labels`). Defaults to `{}` | `map(object({...}))` | `{}` | no |
+| `voxel_integration` | Optional Voxel 51 cross-project raw-images GCS bucket IAM bridge configuration (`enabled`, `sa_email` required when `enabled = true`, optional `raw_images_bucket_key` default `"raw-images"`, optional `raw_images_bucket_name`). Defaults to `{}` (disabled) | `object({...})` | `{}` | no |
 
 ---
 
@@ -144,6 +152,7 @@ module "ml_modeling_gp" {
 | `mlflow_secret_ids` | Map of logical MLflow integration keys to Secret Manager secret resource IDs (`projects/<project>/secrets/<secret_id>`) |
 | `mlflow_artifact_root` | Primary GCS artifact root URI (`gs://<bucket>/`) for MLflow model artifacts when configured, else `null` |
 | `mlflow_secret_id` | Resource ID of the primary MLflow tracking URI secret in Secret Manager when provisioned, else `null` |
+| `voxel_bridge_configured` | `true` when the cross-project raw images bucket IAM binding for Voxel 51 is active, `false` otherwise |
 
 ---
 

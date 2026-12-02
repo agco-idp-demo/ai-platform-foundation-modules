@@ -17,4 +17,5 @@ module "ml_tenant" {
   labels              = var.labels
   storage_buckets     = var.storage_buckets
   mlflow_integrations = var.mlflow_integrations
+  voxel_integration   = var.voxel_integration
 }

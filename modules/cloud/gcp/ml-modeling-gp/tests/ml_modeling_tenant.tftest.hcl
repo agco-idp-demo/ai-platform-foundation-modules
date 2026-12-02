@@ -180,6 +180,11 @@ run "verify_ml_modeling_tenant_provisioning" {
     condition     = length(google_storage_bucket_iam_member.central_mlflow_admin) == 0 && length(google_storage_bucket_iam_member.ml_runner_artifacts_admin) == 0 && length(google_secret_manager_secret.mlflow_uri) == 0 && length(output.mlflow_artifact_roots) == 0 && length(output.mlflow_secret_ids) == 0 && output.mlflow_artifact_root == null && output.mlflow_secret_id == null
     error_message = "MLflow resources and IAM bindings must not be planned by default when mlflow_integrations is empty."
   }
+
+  assert {
+    condition     = length(google_storage_bucket_iam_member.voxel_raw_images_viewer) == 0 && output.voxel_bridge_configured == false
+    error_message = "Voxel 51 raw-images bucket IAM binding must not be planned by default when voxel_integration.enabled is false."
+  }
 }
 
 run "verify_ml_modeling_tenant_custom_overrides" {
@@ -897,5 +902,167 @@ run "reject_invalid_mlflow_sa_account_ids" {
 
   expect_failures = [
     var.mlflow_integrations,
+  ]
+}
+
+# --- Story 9.6: Voxel 51 Cross-Project Raw Images Data Bridge Tests ---
+
+run "verify_voxel_raw_images_bridge" {
+  command = plan
+
+  variables {
+    voxel_integration = {
+      enabled  = true
+      sa_email = "sa-voxel@prj-ai-platform-hub.iam.gserviceaccount.com"
+    }
+  }
+
+  assert {
+    condition     = length(google_storage_bucket_iam_member.voxel_raw_images_viewer) == 1 && google_storage_bucket_iam_member.voxel_raw_images_viewer[0].bucket == "prj-ml-vision-test-dev-raw-images" && google_storage_bucket_iam_member.voxel_raw_images_viewer[0].role == "roles/storage.objectViewer" && google_storage_bucket_iam_member.voxel_raw_images_viewer[0].member == "serviceAccount:sa-voxel@prj-ai-platform-hub.iam.gserviceaccount.com"
+    error_message = "Voxel 51 SA must be granted roles/storage.objectViewer strictly on the tenant raw-images bucket."
+  }
+
+  assert {
+    condition     = output.voxel_bridge_configured == true
+    error_message = "voxel_bridge_configured must be true when the Voxel 51 raw-images bucket bridge is active."
+  }
+}
+
+run "verify_voxel_disabled_ignores_inputs" {
+  command = plan
+
+  variables {
+    voxel_integration = {
+      enabled  = false
+      sa_email = "sa-voxel@prj-ai-platform-hub.iam.gserviceaccount.com"
+    }
+  }
+
+  assert {
+    condition     = length(google_storage_bucket_iam_member.voxel_raw_images_viewer) == 0 && output.voxel_bridge_configured == false
+    error_message = "When voxel_integration.enabled is false, zero Voxel bucket IAM bindings must be planned even if sa_email is populated."
+  }
+}
+
+run "reject_voxel_enabled_without_sa_email" {
+  command = plan
+
+  variables {
+    voxel_integration = {
+      enabled  = true
+      sa_email = ""
+    }
+  }
+
+  expect_failures = [
+    var.voxel_integration,
+  ]
+}
+
+run "reject_voxel_enabled_with_whitespace_sa_email" {
+  command = plan
+
+  variables {
+    voxel_integration = {
+      enabled  = true
+      sa_email = "   "
+    }
+  }
+
+  expect_failures = [
+    var.voxel_integration,
+  ]
+}
+
+run "verify_voxel_bucket_name_override" {
+  command = plan
+
+  variables {
+    voxel_integration = {
+      enabled                = true
+      sa_email               = "sa-voxel@prj-ai-platform-hub.iam.gserviceaccount.com"
+      raw_images_bucket_name = "bkt-custom-raw-images"
+    }
+    storage_buckets = {}
+  }
+
+  assert {
+    condition     = length(google_storage_bucket_iam_member.voxel_raw_images_viewer) == 1 && google_storage_bucket_iam_member.voxel_raw_images_viewer[0].bucket == "bkt-custom-raw-images" && output.voxel_bridge_configured == true
+    error_message = "Explicit voxel_integration.raw_images_bucket_name override must be used when storage_buckets is empty."
+  }
+}
+
+run "verify_voxel_custom_raw_images_bucket_key" {
+  command = plan
+
+  variables {
+    voxel_integration = {
+      enabled               = true
+      sa_email              = "sa-voxel@prj-ai-platform-hub.iam.gserviceaccount.com"
+      raw_images_bucket_key = "artifacts"
+    }
+  }
+
+  assert {
+    condition     = length(google_storage_bucket_iam_member.voxel_raw_images_viewer) == 1 && google_storage_bucket_iam_member.voxel_raw_images_viewer[0].bucket == "prj-ml-vision-test-dev-artifacts" && output.voxel_bridge_configured == true
+    error_message = "Custom voxel_integration.raw_images_bucket_key must resolve to the matching bucket in var.storage_buckets."
+  }
+}
+
+run "reject_voxel_missing_raw_images_bucket" {
+  command = plan
+
+  variables {
+    voxel_integration = {
+      enabled  = true
+      sa_email = "sa-voxel@prj-ai-platform-hub.iam.gserviceaccount.com"
+    }
+    storage_buckets = {}
+  }
+
+  expect_failures = [
+    var.voxel_integration,
+  ]
+}
+
+run "reject_invalid_voxel_sa_email" {
+  command = plan
+
+  variables {
+    voxel_integration = {
+      sa_email = "invalid-email-address"
+    }
+  }
+
+  expect_failures = [
+    var.voxel_integration,
+  ]
+}
+
+run "reject_invalid_raw_images_bucket_key" {
+  command = plan
+
+  variables {
+    voxel_integration = {
+      raw_images_bucket_key = "INVALID_BUCKET_KEY"
+    }
+  }
+
+  expect_failures = [
+    var.voxel_integration,
+  ]
+}
+
+run "reject_invalid_raw_images_bucket_name" {
+  command = plan
+
+  variables {
+    voxel_integration = {
+      raw_images_bucket_name = "gs://invalid-uri-prefix"
+    }
+  }
+
+  expect_failures = [
+    var.voxel_integration,
   ]
 }

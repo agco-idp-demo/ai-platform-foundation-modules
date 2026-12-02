@@ -61,3 +61,8 @@ output "mlflow_secret_id" {
   description = "Resource ID of the primary MLflow tracking URI secret in Secret Manager (projects/<project>/secrets/<secret_id>) when provisioned, else null."
   value       = module.ml_tenant.mlflow_secret_id
 }
+
+output "voxel_bridge_configured" {
+  description = "True when the cross-project raw images bucket IAM binding for Voxel 51 is active, false otherwise."
+  value       = module.ml_tenant.voxel_bridge_configured
+}

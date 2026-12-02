@@ -81,3 +81,10 @@ output "mlflow_secret_id" {
   description = "Resource ID of the primary MLflow tracking URI secret in Secret Manager (projects/<project>/secrets/<secret_id>) when provisioned, else null."
   value       = local._primary_mlflow_key != null ? "projects/${google_secret_manager_secret.mlflow_uri[local._primary_mlflow_key].project}/secrets/${google_secret_manager_secret.mlflow_uri[local._primary_mlflow_key].secret_id}" : null
 }
+
+# --- Voxel 51 Cross-Project Raw Images Data Bridge Outputs ---
+
+output "voxel_bridge_configured" {
+  description = "True when the cross-project raw images bucket IAM binding for Voxel 51 is active, false otherwise."
+  value       = local._voxel_bridge_enabled
+}

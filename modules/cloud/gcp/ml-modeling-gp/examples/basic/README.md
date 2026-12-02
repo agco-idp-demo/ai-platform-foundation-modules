@@ -2,7 +2,7 @@
 
 # Basic ML Modeling Tenant Module Example
 
-This example demonstrates how to deploy the `ml-modeling-gp` module via `.tfvars` to provision Google Service Accounts (`sa-cluster-accessor`, `ml-modeling-sa`), configure optional Workload Identity bindings for the central shared GKE cluster, provision parameterized multi-bucket Cloud Storage (`raw-images`, `artifacts`, `telemetry`) with retention policies, lifecycle rules, and FinOps labels, and configure Central MLflow server integrations.
+This example demonstrates how to deploy the `ml-modeling-gp` module via `.tfvars` to provision Google Service Accounts (`sa-cluster-accessor`, `ml-modeling-sa`), configure optional Workload Identity bindings for the central shared GKE cluster, provision parameterized multi-bucket Cloud Storage (`raw-images`, `artifacts`, `telemetry`) with retention policies, lifecycle rules, and FinOps labels, configure Central MLflow server integrations, and optionally enable the Voxel 51 cross-project raw-images GCS bucket IAM bridge.
 
 ## Requirements
 
@@ -38,6 +38,7 @@ This example demonstrates how to deploy the `ml-modeling-gp` module via `.tfvars
 | `labels` | Module-level GCP labels merged onto all provisioned storage buckets | `map(string)` | `{}` | no |
 | `storage_buckets` | Map of GCS bucket configurations keyed by logical bucket identifier | `map(object)` | `{}` | no |
 | `mlflow_integrations` | Map of Central MLflow integration configurations keyed by logical integration identifier | `map(object)` | `{}` | no |
+| `voxel_integration` | Optional Voxel 51 cross-project raw-images GCS bucket IAM bridge configuration (`enabled`, `sa_email`, `raw_images_bucket_key`, `raw_images_bucket_name`) | `object` | `{}` | no |
 
 ## Outputs
 
@@ -55,6 +56,7 @@ This example demonstrates how to deploy the `ml-modeling-gp` module via `.tfvars
 | `mlflow_secret_ids` | Map of logical MLflow integration keys to Secret Manager secret resource IDs (`projects/<project>/secrets/<secret_id>`) |
 | `mlflow_artifact_root` | Primary GCS artifact root URI (`gs://<bucket>/`) for MLflow model artifacts when configured, else `null` |
 | `mlflow_secret_id` | Resource ID of the primary MLflow tracking URI secret in Secret Manager when provisioned, else `null` |
+| `voxel_bridge_configured` | `true` when the cross-project raw images bucket IAM binding for Voxel 51 is active, `false` otherwise |
 
 ---
 
