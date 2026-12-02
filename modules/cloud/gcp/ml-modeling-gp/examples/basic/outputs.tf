@@ -66,3 +66,18 @@ output "voxel_bridge_configured" {
   description = "True when the cross-project raw images bucket IAM binding for Voxel 51 is active, false otherwise."
   value       = module.ml_tenant.voxel_bridge_configured
 }
+
+output "ml_runner_service_account_email" {
+  description = "Email of the primary ML runner service account when configured, else null."
+  value       = module.ml_tenant.ml_runner_service_account_email
+}
+
+output "staging_bucket_url" {
+  description = "GCS URL of the EU MLOps staging bucket when provisioned, else null."
+  value       = module.ml_tenant.staging_bucket_url
+}
+
+output "fiftyone_secret_id" {
+  description = "Resource ID of the FiftyOne MongoDB URI secret in Secret Manager when provisioned, else null."
+  value       = module.ml_tenant.fiftyone_secret_id
+}

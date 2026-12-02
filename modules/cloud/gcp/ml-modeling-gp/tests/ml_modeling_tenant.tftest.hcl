@@ -1066,3 +1066,532 @@ run "reject_invalid_raw_images_bucket_name" {
     var.voxel_integration,
   ]
 }
+
+# --- Vertex AI Pipeline Readiness: Path 2b WIF, Self actAs, Impersonators & FiftyOne Secret Tests ---
+
+run "adopt_precreated_sa_wif_self_act_as_and_impersonators" {
+  command = plan
+
+  variables {
+    wif_project_number = "123456789012"
+    wif_pool_id        = "custom-pool"
+    service_accounts = [
+      {
+        account_id = "sa-shared-gke-accessor"
+        ksa_name   = "ksa-shared-gke-accessor"
+      },
+      {
+        account_id              = "ml-modeling-sa"
+        create_service_account  = false
+        ksa_name                = "ml-modeling-ksa"
+        permissions             = ["roles/aiplatform.user"]
+        github_wif_repositories = ["example-org/vision-app"]
+        impersonators           = ["group:grp-vision-test@example.com"]
+      }
+    ]
+  }
+
+  assert {
+    condition     = !contains(keys(google_service_account.sas), "ml-modeling-sa")
+    error_message = "Adopted service accounts (create_service_account = false) must not create a google_service_account resource."
+  }
+
+  assert {
+    condition     = google_service_account_iam_member.self_act_as["ml-modeling-sa"].role == "roles/iam.serviceAccountUser" && google_service_account_iam_member.self_act_as["ml-modeling-sa"].member == "serviceAccount:ml-modeling-sa@prj-ml-vision-test-dev.iam.gserviceaccount.com"
+    error_message = "ml-modeling-sa must receive default self-actAs roles/iam.serviceAccountUser binding."
+  }
+
+  assert {
+    condition     = google_service_account_iam_member.github_wif_bindings["ml-modeling-sa:example-org/vision-app"].role == "roles/iam.workloadIdentityUser" && google_service_account_iam_member.github_wif_bindings["ml-modeling-sa:example-org/vision-app"].member == "principalSet://iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/custom-pool/attribute.repository/example-org/vision-app"
+    error_message = "GitHub WIF fallback binding must grant roles/iam.workloadIdentityUser to the configured pool principalSet when github_wif_allowed_environments is empty."
+  }
+
+  assert {
+    condition     = google_service_account_iam_member.impersonator_bindings["ml-modeling-sa:group:grp-vision-test@example.com"].role == "roles/iam.serviceAccountTokenCreator" && google_service_account_iam_member.impersonator_bindings["ml-modeling-sa:group:grp-vision-test@example.com"].member == "group:grp-vision-test@example.com"
+    error_message = "Impersonator binding must grant roles/iam.serviceAccountTokenCreator to the configured group."
+  }
+
+  assert {
+    condition     = output.ml_runner_service_account_email == "ml-modeling-sa@prj-ml-vision-test-dev.iam.gserviceaccount.com"
+    error_message = "ml_runner_service_account_email output must resolve to the adopted ml-modeling-sa email."
+  }
+
+  assert {
+    condition = (
+      output.service_accounts["ml-modeling-sa"].email == "ml-modeling-sa@prj-ml-vision-test-dev.iam.gserviceaccount.com" &&
+      output.service_accounts["ml-modeling-sa"].member == "serviceAccount:ml-modeling-sa@prj-ml-vision-test-dev.iam.gserviceaccount.com" &&
+      output.service_accounts["ml-modeling-sa"].id == "projects/prj-ml-vision-test-dev/serviceAccounts/ml-modeling-sa@prj-ml-vision-test-dev.iam.gserviceaccount.com" &&
+      output.service_accounts["ml-modeling-sa"].unique_id == null &&
+      output.service_accounts["ml-modeling-sa"].workload_identity_member == "serviceAccount:prj-ai-platform-hub.svc.id.goog[workspace-prj-ml-vision-test-dev/ml-modeling-ksa]"
+    )
+    error_message = "service_accounts output must expose deterministic attributes and unique_id == null for adopted SAs."
+  }
+}
+
+run "environment_scoped_github_wif_bindings" {
+  command = plan
+
+  variables {
+    wif_project_number = "123456789012"
+    service_accounts = [
+      {
+        account_id                      = "ml-modeling-sa"
+        create_service_account          = false
+        github_wif_repositories         = ["example-org/vision-app"]
+        github_wif_allowed_environments = ["test", "staging"]
+      }
+    ]
+  }
+
+  assert {
+    condition     = length(google_service_account_iam_member.github_wif_bindings) == 2
+    error_message = "Environment-scoped WIF must create one subject binding per allowed environment."
+  }
+
+  assert {
+    condition     = google_service_account_iam_member.github_wif_bindings["ml-modeling-sa:example-org/vision-app:env:test"].member == "principal://iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/shared-pool/subject/repo:example-org/vision-app:environment:test"
+    error_message = "Test environment WIF binding must use the environment-scoped subject principal."
+  }
+
+  assert {
+    condition     = google_service_account_iam_member.github_wif_bindings["ml-modeling-sa:example-org/vision-app:env:staging"].member == "principal://iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/shared-pool/subject/repo:example-org/vision-app:environment:staging"
+    error_message = "Staging environment WIF binding must use the environment-scoped subject principal."
+  }
+}
+
+run "mlflow_integration_with_adopted_sa" {
+  command = plan
+
+  variables {
+    service_accounts = [
+      {
+        account_id = "sa-cluster-accessor"
+        ksa_name   = "ksa-cluster-accessor"
+      },
+      {
+        account_id             = "ml-modeling-sa"
+        create_service_account = false
+        ksa_name               = "ml-modeling-ksa"
+      }
+    ]
+    mlflow_integrations = {
+      "central" = {
+        central_sa_email = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
+        tracking_uri     = "https://mlflow.platform.example.internal"
+      }
+    }
+  }
+
+  assert {
+    condition     = google_storage_bucket_iam_member.ml_runner_artifacts_admin["central"].member == "serviceAccount:ml-modeling-sa@prj-ml-vision-test-dev.iam.gserviceaccount.com" && google_secret_manager_secret_iam_member.mlflow_uri_ml_runner_accessor["central"].member == "serviceAccount:ml-modeling-sa@prj-ml-vision-test-dev.iam.gserviceaccount.com"
+    error_message = "mlflow_integrations must bind adopted ml-modeling-sa cleanly for both bucket and secret IAM."
+  }
+}
+
+run "self_act_as_defaults_and_overrides" {
+  command = plan
+
+  variables {
+    service_accounts = [
+      {
+        account_id        = "ml-modeling-sa"
+        allow_self_act_as = false
+      },
+      {
+        account_id = "sa-non-runner"
+      },
+      {
+        account_id        = "sa-custom-runner"
+        allow_self_act_as = true
+      }
+    ]
+  }
+
+  assert {
+    condition     = length(google_service_account_iam_member.self_act_as) == 1 && contains(keys(google_service_account_iam_member.self_act_as), "sa-custom-runner")
+    error_message = "allow_self_act_as must default false on non-ml-modeling-sa SAs, honor explicit false on ml-modeling-sa, and honor explicit true on custom SAs."
+  }
+}
+
+run "fiftyone_integration_provisions_secret_and_iam" {
+  command = plan
+
+  variables {
+    voxel_integration = {
+      enabled  = true
+      sa_email = "sa-voxel@prj-ai-platform-hub.iam.gserviceaccount.com"
+      mongodb_secret = {
+        mongodb_uri = "  mongodb+srv://fiftyone:secret@cluster.example.net/fiftyone  "
+        labels = {
+          secret_purpose = "fiftyone"
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = output.voxel_bridge_configured == true && length(google_storage_bucket_iam_member.voxel_raw_images_viewer) == 1
+    error_message = "voxel_integration must support enabling both the raw-images GCS bridge and mongodb_secret together."
+  }
+
+  assert {
+    condition     = length(google_secret_manager_secret.fiftyone_mongodb_uri) == 1 && google_secret_manager_secret.fiftyone_mongodb_uri[0].secret_id == "fiftyone-mongodb-uri" && google_secret_manager_secret.fiftyone_mongodb_uri[0].labels["secret_purpose"] == "fiftyone" && google_secret_manager_secret.fiftyone_mongodb_uri[0].labels["cost_center"] == "ai-platform"
+    error_message = "voxel_integration.mongodb_secret must provision the secret with merged module + per-secret labels."
+  }
+
+  assert {
+    condition     = nonsensitive(google_secret_manager_secret_version.fiftyone_mongodb_uri_version[0].secret_data) == "mongodb+srv://fiftyone:secret@cluster.example.net/fiftyone"
+    error_message = "fiftyone_mongodb_uri_version must trim surrounding whitespace from mongodb_uri."
+  }
+
+  assert {
+    condition     = google_secret_manager_secret_iam_member.fiftyone_ml_runner_accessor[0].role == "roles/secretmanager.secretAccessor" && google_secret_manager_secret_iam_member.fiftyone_ml_runner_accessor[0].member == "serviceAccount:ml-modeling-sa@prj-ml-vision-test-dev.iam.gserviceaccount.com"
+    error_message = "ml-modeling-sa must receive roles/secretmanager.secretAccessor on the FiftyOne secret."
+  }
+
+  assert {
+    condition     = google_secret_manager_secret_iam_member.fiftyone_cluster_accessor[0].role == "roles/secretmanager.secretAccessor" && google_secret_manager_secret_iam_member.fiftyone_cluster_accessor[0].member == "serviceAccount:sa-shared-gke-accessor@prj-ml-vision-test-dev.iam.gserviceaccount.com"
+    error_message = "sa-shared-gke-accessor must receive roles/secretmanager.secretAccessor on the FiftyOne secret."
+  }
+
+  assert {
+    condition     = output.fiftyone_secret_id == "projects/prj-ml-vision-test-dev/secrets/fiftyone-mongodb-uri"
+    error_message = "fiftyone_secret_id output must equal projects/prj-ml-vision-test-dev/secrets/fiftyone-mongodb-uri."
+  }
+}
+
+run "fiftyone_cluster_accessor_fallback_and_deduplication" {
+  command = plan
+
+  variables {
+    service_accounts = [
+      {
+        account_id = "sa-cluster-accessor"
+      },
+      {
+        account_id = "ml-modeling-sa"
+      }
+    ]
+    voxel_integration = {
+      mongodb_secret = {
+        mongodb_uri = "mongodb://fiftyone:secret@mongo.internal:27017/fiftyone"
+      }
+    }
+  }
+
+  assert {
+    condition     = output.voxel_bridge_configured == false && length(google_storage_bucket_iam_member.voxel_raw_images_viewer) == 0
+    error_message = "Configuring only voxel_integration.mongodb_secret must keep the raw-images GCS bridge disabled."
+  }
+
+  assert {
+    condition     = length(google_secret_manager_secret_iam_member.fiftyone_cluster_accessor) == 1 && google_secret_manager_secret_iam_member.fiftyone_cluster_accessor[0].member == "serviceAccount:sa-cluster-accessor@prj-ml-vision-test-dev.iam.gserviceaccount.com"
+    error_message = "fiftyone_cluster_accessor must automatically fall back from sa-shared-gke-accessor to sa-cluster-accessor."
+  }
+}
+
+run "fiftyone_deduplicates_identical_runner_and_cluster_accessor" {
+  command = plan
+
+  variables {
+    service_accounts = [
+      {
+        account_id = "ml-modeling-sa"
+      }
+    ]
+    voxel_integration = {
+      mongodb_secret = {
+        mongodb_uri                    = "mongodb+srv://fiftyone:secret@cluster.example.net/fiftyone"
+        ml_runner_sa_account_id        = "ml-modeling-sa"
+        cluster_accessor_sa_account_id = "ml-modeling-sa"
+      }
+    }
+  }
+
+  assert {
+    condition     = length(google_secret_manager_secret_iam_member.fiftyone_ml_runner_accessor) == 1 && length(google_secret_manager_secret_iam_member.fiftyone_cluster_accessor) == 0
+    error_message = "When ml_runner_sa_account_id and cluster_accessor_sa_account_id resolve to the same SA, fiftyone_cluster_accessor must be omitted."
+  }
+}
+
+run "staging_bucket_url_and_ml_runner_fallbacks" {
+  command = plan
+
+  variables {
+    service_accounts = [
+      {
+        account_id = "sa-shared-gke-accessor"
+      },
+      {
+        account_id = "sa-custom-ml-runner"
+      }
+    ]
+    storage_buckets = {
+      "staging" = {
+        location      = "EU"
+        storage_class = "STANDARD"
+      }
+      "artifacts" = {
+        location      = "EU"
+        storage_class = "STANDARD"
+      }
+    }
+    mlflow_integrations = {
+      "central" = {
+        central_sa_email        = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
+        tracking_uri            = "https://mlflow.platform.example.internal"
+        ml_runner_sa_account_id = "sa-custom-ml-runner"
+      }
+    }
+  }
+
+  assert {
+    condition     = output.staging_bucket_url == "gs://prj-ml-vision-test-dev-staging"
+    error_message = "staging_bucket_url must fall back to the 'staging' bucket key when 'eu-mlops-staging' is absent."
+  }
+
+  assert {
+    condition     = output.ml_runner_service_account_email == "sa-custom-ml-runner@prj-ml-vision-test-dev.iam.gserviceaccount.com"
+    error_message = "ml_runner_service_account_email must fall back to the primary MLflow integration runner SA when ml-modeling-sa is absent."
+  }
+}
+
+run "staging_bucket_url_eu_mlops_staging_and_null_outputs" {
+  command = plan
+
+  variables {
+    service_accounts = []
+    storage_buckets = {
+      "eu-mlops-staging" = {
+        location      = "EU"
+        storage_class = "STANDARD"
+        labels = {
+          bucket_purpose = "mlops-staging"
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = output.staging_bucket_url == "gs://prj-ml-vision-test-dev-eu-mlops-staging" && output.ml_runner_service_account_email == null && output.fiftyone_secret_id == null
+    error_message = "staging_bucket_url must prefer eu-mlops-staging, and ml_runner_service_account_email / fiftyone_secret_id must be null when absent."
+  }
+}
+
+run "staging_bucket_url_null_when_absent" {
+  command = plan
+
+  variables {
+    storage_buckets = {}
+  }
+
+  assert {
+    condition     = output.staging_bucket_url == null
+    error_message = "staging_bucket_url must be null when neither eu-mlops-staging nor staging bucket is configured."
+  }
+}
+
+run "reject_missing_wif_project_number_when_wif_configured" {
+  command = plan
+
+  variables {
+    wif_project_number = ""
+    service_accounts = [
+      {
+        account_id              = "ml-modeling-sa"
+        github_wif_repositories = ["example-org/vision-app"]
+      }
+    ]
+  }
+
+  expect_failures = [
+    var.wif_project_number,
+  ]
+}
+
+run "reject_invalid_wif_project_number_and_pool_id" {
+  command = plan
+
+  variables {
+    wif_project_number = "not-a-number"
+    wif_pool_id        = "INVALID_POOL!"
+  }
+
+  expect_failures = [
+    var.wif_project_number,
+    var.wif_pool_id,
+  ]
+}
+
+run "reject_invalid_github_wif_repository_dot_segment" {
+  command = plan
+
+  variables {
+    wif_project_number = "123456789012"
+    service_accounts = [
+      {
+        account_id              = "ml-modeling-sa"
+        github_wif_repositories = ["example-org/.."]
+      }
+    ]
+  }
+
+  expect_failures = [
+    var.service_accounts,
+  ]
+}
+
+run "reject_invalid_github_wif_allowed_environment" {
+  command = plan
+
+  variables {
+    wif_project_number = "123456789012"
+    service_accounts = [
+      {
+        account_id                      = "ml-modeling-sa"
+        github_wif_repositories         = ["example-org/vision-app"]
+        github_wif_allowed_environments = ["bad:env/name"]
+      }
+    ]
+  }
+
+  expect_failures = [
+    var.service_accounts,
+  ]
+}
+
+run "reject_invalid_impersonator_non_email" {
+  command = plan
+
+  variables {
+    service_accounts = [
+      {
+        account_id    = "ml-modeling-sa"
+        impersonators = ["user:not-an-email"]
+      }
+    ]
+  }
+
+  expect_failures = [
+    var.service_accounts,
+  ]
+}
+
+run "reject_null_fiftyone_mongodb_uri" {
+  command = plan
+
+  variables {
+    voxel_integration = {
+      mongodb_secret = {
+        mongodb_uri = null
+      }
+    }
+  }
+
+  expect_failures = [
+    var.voxel_integration,
+  ]
+}
+
+run "reject_non_mongodb_fiftyone_uri" {
+  command = plan
+
+  variables {
+    voxel_integration = {
+      mongodb_secret = {
+        mongodb_uri = "projects/prj-hub/secrets/fiftyone-uri/versions/latest"
+      }
+    }
+  }
+
+  expect_failures = [
+    var.voxel_integration,
+  ]
+}
+
+run "reject_fiftyone_secret_id_collision_with_mlflow" {
+  command = plan
+
+  variables {
+    mlflow_integrations = {
+      "central" = {
+        central_sa_email = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
+        tracking_uri     = "https://mlflow.platform.example.internal"
+        secret_id        = "shared-secret-id"
+      }
+    }
+    voxel_integration = {
+      mongodb_secret = {
+        mongodb_uri = "mongodb+srv://fiftyone:secret@cluster.example.net/fiftyone"
+        secret_id   = "shared-secret-id"
+      }
+    }
+  }
+
+  expect_failures = [
+    var.voxel_integration,
+  ]
+}
+
+run "reject_fiftyone_invalid_secret_id_sa_id_and_labels" {
+  command = plan
+
+  variables {
+    voxel_integration = {
+      mongodb_secret = {
+        mongodb_uri             = "mongodb+srv://fiftyone:secret@cluster.example.net/fiftyone"
+        secret_id               = "bad/secret/id"
+        ml_runner_sa_account_id = "bad"
+        labels = {
+          "INVALID_KEY" = "val"
+        }
+      }
+    }
+  }
+
+  expect_failures = [
+    var.voxel_integration,
+  ]
+}
+
+run "reject_fiftyone_missing_ml_runner_sa" {
+  command = plan
+
+  variables {
+    service_accounts = [
+      {
+        account_id = "sa-shared-gke-accessor"
+      }
+    ]
+    voxel_integration = {
+      mongodb_secret = {
+        mongodb_uri = "mongodb+srv://fiftyone:secret@cluster.example.net/fiftyone"
+      }
+    }
+  }
+
+  expect_failures = [
+    google_secret_manager_secret_iam_member.fiftyone_ml_runner_accessor,
+  ]
+}
+
+run "reject_fiftyone_missing_cluster_accessor_sa" {
+  command = plan
+
+  variables {
+    service_accounts = [
+      {
+        account_id = "ml-modeling-sa"
+      }
+    ]
+    voxel_integration = {
+      mongodb_secret = {
+        mongodb_uri = "mongodb+srv://fiftyone:secret@cluster.example.net/fiftyone"
+      }
+    }
+  }
+
+  expect_failures = [
+    google_secret_manager_secret_iam_member.fiftyone_cluster_accessor,
+  ]
+}

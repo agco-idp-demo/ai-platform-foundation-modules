@@ -8,18 +8,23 @@ output "project_id" {
 }
 
 output "service_accounts" {
-  description = "Map of created service accounts, keyed by account_id."
+  description = "Map of managed and adopted service accounts, keyed by account_id."
   value = {
-    for sa_key, sa_resource in google_service_account.sas : sa_key => {
-      email                    = sa_resource.email
-      member                   = sa_resource.member
-      id                       = sa_resource.id
-      unique_id                = sa_resource.unique_id
-      display_name             = sa_resource.display_name
-      ksa_name                 = local._service_accounts_map[sa_key].ksa_name
+    for sa_key, sa_config in local._service_accounts_map : sa_key => {
+      email                    = local._sa_emails[sa_key]
+      member                   = local._sa_members[sa_key]
+      id                       = sa_config.create_service_account ? google_service_account.sas[sa_key].id : local._sa_names[sa_key]
+      unique_id                = sa_config.create_service_account ? google_service_account.sas[sa_key].unique_id : null
+      display_name             = sa_config.create_service_account ? google_service_account.sas[sa_key].display_name : sa_config.display_name
+      ksa_name                 = sa_config.ksa_name
       workload_identity_member = local._workload_identity_members[sa_key]
     }
   }
+}
+
+output "ml_runner_service_account_email" {
+  description = "Email of the primary ML pipeline runner service account (ml-modeling-sa or configured MLflow ml_runner_sa_account_id), or null if none is configured."
+  value       = local._ml_runner_sa_key != null ? local._sa_emails[local._ml_runner_sa_key] : null
 }
 
 output "tenant_namespace" {
@@ -52,6 +57,11 @@ output "bucket_urls" {
 output "bucket_self_links" {
   description = "Map of logical bucket keys to GCS bucket self-links."
   value       = { for bucket_key, bucket in google_storage_bucket.buckets : bucket_key => "https://www.googleapis.com/storage/v1/b/${bucket.name}" }
+}
+
+output "staging_bucket_url" {
+  description = "GCS URL (gs://<bucket_name>) of the EU MLOps staging bucket ('eu-mlops-staging' or 'staging') when provisioned, else null."
+  value       = local._staging_bucket_key != null ? "gs://${google_storage_bucket.buckets[local._staging_bucket_key].name}" : null
 }
 
 # --- Central MLflow Server Integration & Model Artifact Storage Outputs ---
@@ -87,4 +97,11 @@ output "mlflow_secret_id" {
 output "voxel_bridge_configured" {
   description = "True when the cross-project raw images bucket IAM binding for Voxel 51 is active, false otherwise."
   value       = local._voxel_bridge_enabled
+}
+
+# --- FiftyOne (Voxel51) Secret Outputs ---
+
+output "fiftyone_secret_id" {
+  description = "Resource ID of the FiftyOne MongoDB URI secret in Secret Manager (projects/<project>/secrets/<secret_id>) when provisioned, else null."
+  value       = local._fiftyone_resolved != null ? "projects/${google_secret_manager_secret.fiftyone_mongodb_uri[0].project}/secrets/${google_secret_manager_secret.fiftyone_mongodb_uri[0].secret_id}" : null
 }

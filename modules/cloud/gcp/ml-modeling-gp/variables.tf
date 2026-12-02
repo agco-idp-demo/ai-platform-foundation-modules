@@ -26,18 +26,82 @@ variable "tenant_namespace" {
 
 variable "service_accounts" {
   type = list(object({
-    account_id   = string
-    display_name = optional(string, "")
-    description  = optional(string, "")
-    ksa_name     = optional(string, "")
-    permissions  = optional(list(string), [])
+    account_id                      = string
+    display_name                    = optional(string, "")
+    description                     = optional(string, "")
+    ksa_name                        = optional(string, "")
+    permissions                     = optional(list(string), [])
+    create_service_account          = optional(bool, true)
+    allow_self_act_as               = optional(bool)
+    github_wif_repositories         = optional(list(string), [])
+    github_wif_allowed_environments = optional(list(string), [])
+    impersonators                   = optional(list(string), [])
   }))
-  description = "List of service account definitions, KSA names, and project IAM permissions. ksa_name defaults to account_id when empty."
+  description = "List of service account definitions, KSA names, project IAM permissions, optional adoption of pre-created SAs (create_service_account = false), self actAs (defaults true for ml-modeling-sa), Path 2b GitHub WIF repositories (optionally environment-scoped via github_wif_allowed_environments), and SA TokenCreator impersonators. ksa_name defaults to account_id when empty."
   default     = []
 
   validation {
     condition     = length(var.service_accounts) == length(distinct([for sa_config in var.service_accounts : sa_config.account_id]))
     error_message = "Each service account must have a unique account_id."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for sa_config in var.service_accounts : [
+        for repo in coalesce(sa_config.github_wif_repositories, []) :
+        can(regex("^[a-zA-Z0-9]([a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?/[a-zA-Z0-9._-]+$", trimspace(repo))) &&
+        !contains([".", ".."], split("/", trimspace(repo))[1])
+      ]
+    ]))
+    error_message = "Each entry in service_accounts[*].github_wif_repositories must have the format '<owner>/<repo>' with a valid GitHub owner and repository name."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for sa_config in var.service_accounts : [
+        for env in coalesce(sa_config.github_wif_allowed_environments, []) :
+        can(regex("^[a-zA-Z0-9._-]{1,255}$", trimspace(env)))
+      ]
+    ]))
+    error_message = "Each entry in service_accounts[*].github_wif_allowed_environments must be a non-empty GitHub Environment name (alphanumeric, dots, hyphens, or underscores, max 255 chars)."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for sa_config in var.service_accounts : [
+        for member in coalesce(sa_config.impersonators, []) :
+        can(regex("^(user|group|serviceAccount):[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", trimspace(member)))
+      ]
+    ]))
+    error_message = "Each entry in service_accounts[*].impersonators must be a valid IAM member principal (user:<email>, group:<email>, or serviceAccount:<email>)."
+  }
+}
+
+variable "wif_project_number" {
+  type        = string
+  description = "GCP project number hosting the enterprise Workload Identity Pool used for GitHub Actions OIDC WIF bindings. Required (positive numeric string) whenever any service account configures github_wif_repositories; leave empty otherwise."
+  default     = ""
+  nullable    = false
+
+  validation {
+    condition = (
+      trimspace(var.wif_project_number) == ""
+      ? length(flatten([for sa_config in var.service_accounts : coalesce(sa_config.github_wif_repositories, [])])) == 0
+      : can(regex("^[1-9][0-9]{0,18}$", trimspace(var.wif_project_number)))
+    )
+    error_message = "The wif_project_number variable must be a valid positive numeric GCP project number whenever any service account configures github_wif_repositories (or empty string when WIF is unused)."
+  }
+}
+
+variable "wif_pool_id" {
+  type        = string
+  description = "Workload Identity Pool ID used for GitHub Actions OIDC WIF bindings."
+  default     = "shared-pool"
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[a-z0-9][a-z0-9-]{2,30}[a-z0-9]$", trimspace(var.wif_pool_id)))
+    error_message = "The wif_pool_id variable must be a valid Workload Identity Pool ID."
   }
 }
 
@@ -57,7 +121,7 @@ variable "default_location" {
 
 variable "labels" {
   type        = map(string)
-  description = "Module-level GCP labels merged onto all provisioned storage buckets (can be extended or overridden per bucket)."
+  description = "Module-level GCP labels merged onto all provisioned storage buckets and secrets (can be extended or overridden per resource)."
   default     = {}
   nullable    = false
 
@@ -294,7 +358,7 @@ variable "mlflow_integrations" {
   }
 }
 
-# --- Voxel 51 Cross-Project Raw Images Data Bridge Configuration ---
+# --- Voxel 51 / FiftyOne Integration Configuration (Raw Images Bridge & MongoDB Secret) ---
 
 variable "voxel_integration" {
   type = object({
@@ -302,17 +366,31 @@ variable "voxel_integration" {
     sa_email               = optional(string, "")
     raw_images_bucket_key  = optional(string, "raw-images")
     raw_images_bucket_name = optional(string, "")
+    mongodb_secret = optional(object({
+      mongodb_uri                    = string
+      secret_id                      = optional(string, "fiftyone-mongodb-uri")
+      ml_runner_sa_account_id        = optional(string, "ml-modeling-sa")
+      cluster_accessor_sa_account_id = optional(string, "sa-shared-gke-accessor")
+      labels                         = optional(map(string), {})
+    }), null)
   })
   description = <<-EOT
-    Optional Voxel 51 cross-project raw-images GCS bucket IAM bridge configuration.
-    Disabled by default. When enabled, grants read-only roles/storage.objectViewer on the tenant's raw images GCS bucket to sa_email:
-      - enabled:                Enable the Voxel 51 raw-images bucket IAM bridge (default false).
-      - sa_email:               Service account email of the Voxel 51 application (required when enabled is true).
-      - raw_images_bucket_key:  Logical key in var.storage_buckets identifying the tenant raw images bucket (default "raw-images").
-      - raw_images_bucket_name: Optional explicit GCS bucket name override when not managed via var.storage_buckets[raw_images_bucket_key].
+    Optional Voxel 51 (FiftyOne) integration configuration supporting two independently toggleable capabilities:
+      1. Cross-project raw-images GCS bucket IAM bridge (enabled = true):
+         - enabled:                Enable the Voxel 51 raw-images bucket IAM bridge (default false).
+         - sa_email:               Service account email of the Voxel 51 application (required when enabled is true).
+         - raw_images_bucket_key:  Logical key in var.storage_buckets identifying the tenant raw images bucket (default "raw-images").
+         - raw_images_bucket_name: Optional explicit GCS bucket name override when not managed via var.storage_buckets[raw_images_bucket_key].
+      2. FiftyOne MongoDB URI Secret Manager provisioning (mongodb_secret != null):
+         - mongodb_uri:                    Valid mongodb:// or mongodb+srv:// connection URI (sensitive).
+         - secret_id:                      Secret Manager secret ID (default "fiftyone-mongodb-uri").
+         - ml_runner_sa_account_id:        Tenant ML runner SA granted secretAccessor (default "ml-modeling-sa").
+         - cluster_accessor_sa_account_id: Shared GKE cluster accessor SA granted secretAccessor (default "sa-shared-gke-accessor", with fallback to "sa-cluster-accessor").
+         - labels:                         Optional per-secret labels merged with var.labels.
   EOT
   default     = {}
   nullable    = false
+  sensitive   = true
 
   validation {
     condition     = !var.voxel_integration.enabled || trimspace(var.voxel_integration.sa_email) != ""
@@ -359,5 +437,41 @@ variable "voxel_integration" {
       contains(keys(var.storage_buckets), trimspace(var.voxel_integration.raw_images_bucket_key))
     )
     error_message = "When voxel_integration.enabled is true, voxel_integration.raw_images_bucket_key must exist in var.storage_buckets or voxel_integration.raw_images_bucket_name must be provided."
+  }
+
+  validation {
+    condition     = var.voxel_integration.mongodb_secret == null ? true : (var.voxel_integration.mongodb_secret.mongodb_uri != null ? can(regex("^mongodb(\\+srv)?://[^\\s]+$", trimspace(var.voxel_integration.mongodb_secret.mongodb_uri))) : false)
+    error_message = "voxel_integration.mongodb_secret.mongodb_uri must be a valid mongodb:// or mongodb+srv:// connection URI with no whitespace."
+  }
+
+  validation {
+    condition     = var.voxel_integration.mongodb_secret == null ? true : can(regex("^[a-zA-Z0-9_-]{1,255}$", var.voxel_integration.mongodb_secret.secret_id))
+    error_message = "voxel_integration.mongodb_secret.secret_id must be a valid Secret Manager secret ID (1-255 alphanumeric characters, hyphens, or underscores)."
+  }
+
+  validation {
+    condition = var.voxel_integration.mongodb_secret == null ? true : !contains(
+      [for m in values(var.mlflow_integrations) : m.secret_id],
+      var.voxel_integration.mongodb_secret.secret_id
+    )
+    error_message = "voxel_integration.mongodb_secret.secret_id must not collide with any secret_id configured in mlflow_integrations."
+  }
+
+  validation {
+    condition = var.voxel_integration.mongodb_secret == null ? true : (
+      can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.voxel_integration.mongodb_secret.ml_runner_sa_account_id)) &&
+      can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.voxel_integration.mongodb_secret.cluster_accessor_sa_account_id))
+    )
+    error_message = "voxel_integration.mongodb_secret.ml_runner_sa_account_id and cluster_accessor_sa_account_id must be valid GCP service account IDs (6-30 lowercase alphanumeric characters and hyphens)."
+  }
+
+  validation {
+    condition = var.voxel_integration.mongodb_secret == null ? true : (
+      length(merge(var.labels, var.voxel_integration.mongodb_secret.labels)) <= 64 && alltrue([
+        for label_key, label_value in var.voxel_integration.mongodb_secret.labels :
+        can(regex("^[a-z][a-z0-9_-]{0,62}$", label_key)) && can(regex("^[a-z0-9_-]{1,63}$", label_value))
+      ])
+    )
+    error_message = "Labels in voxel_integration.mongodb_secret must use valid non-empty GCP label keys and values and total merged labels must not exceed 64."
   }
 }

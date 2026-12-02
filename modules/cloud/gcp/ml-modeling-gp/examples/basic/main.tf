@@ -12,6 +12,8 @@ module "ml_tenant" {
 
   project_id          = var.project_id
   gke_hub_project_id  = var.gke_hub_project_id
+  wif_project_number  = var.wif_project_number
+  wif_pool_id         = var.wif_pool_id
   service_accounts    = var.service_accounts
   default_location    = var.default_location
   labels              = var.labels

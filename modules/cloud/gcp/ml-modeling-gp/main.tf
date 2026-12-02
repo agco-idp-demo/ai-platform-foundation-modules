@@ -3,4 +3,4 @@
 # agreement with Google.
 
 # ML Modeling Golden Path Module (`ml-modeling-gp`)
-# This module orchestrates parameterized multi-bucket Cloud Storage (`storage.tf`), shared GKE cluster accessor identities, tenant workload service accounts (`sa.tf`), central MLflow integration (`mlflow.tf`), and optional Voxel 51 raw-images GCS bucket IAM bridge (`voxel51.tf`).
+# This module orchestrates parameterized multi-bucket Cloud Storage (`storage.tf`), shared GKE cluster accessor identities, tenant workload service accounts (`sa.tf`), central MLflow integration (`mlflow.tf`), and optional Voxel 51 / FiftyOne raw-images GCS bucket IAM bridge & MongoDB secret integration (`voxel51.tf`).

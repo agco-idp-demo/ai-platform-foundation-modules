@@ -34,7 +34,7 @@ resource "google_storage_bucket_iam_member" "ml_runner_artifacts_admin" {
   # surfaces the lifecycle precondition error cleanly instead of failing with a map index error.
   member = (
     each.value.has_ml_runner_sa
-    ? "serviceAccount:${google_service_account.sas[each.value.ml_runner_sa_id].account_id}@${var.project_id}.iam.gserviceaccount.com"
+    ? local._sa_members[each.value.ml_runner_sa_id]
     : "serviceAccount:${each.value.ml_runner_sa_id}@${var.project_id}.iam.gserviceaccount.com"
   )
 
@@ -87,7 +87,7 @@ resource "google_secret_manager_secret_iam_member" "mlflow_uri_ml_runner_accesso
   role      = "roles/secretmanager.secretAccessor"
   member = (
     each.value.has_ml_runner_sa
-    ? "serviceAccount:${google_service_account.sas[each.value.ml_runner_sa_id].account_id}@${var.project_id}.iam.gserviceaccount.com"
+    ? local._sa_members[each.value.ml_runner_sa_id]
     : "serviceAccount:${each.value.ml_runner_sa_id}@${var.project_id}.iam.gserviceaccount.com"
   )
 
@@ -113,7 +113,7 @@ resource "google_secret_manager_secret_iam_member" "mlflow_uri_cluster_accessor"
   role      = "roles/secretmanager.secretAccessor"
   member = (
     contains(keys(local._service_accounts_map), each.value.resolved_cluster_accessor_sa_id)
-    ? "serviceAccount:${google_service_account.sas[each.value.resolved_cluster_accessor_sa_id].account_id}@${var.project_id}.iam.gserviceaccount.com"
+    ? local._sa_members[each.value.resolved_cluster_accessor_sa_id]
     : "serviceAccount:${each.value.resolved_cluster_accessor_sa_id}@${var.project_id}.iam.gserviceaccount.com"
   )
 

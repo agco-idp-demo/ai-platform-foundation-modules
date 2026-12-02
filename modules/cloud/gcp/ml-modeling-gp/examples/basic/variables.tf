@@ -22,14 +22,31 @@ variable "gke_hub_project_id" {
 
 variable "service_accounts" {
   type = list(object({
-    account_id   = string
-    display_name = optional(string, "")
-    description  = optional(string, "")
-    ksa_name     = optional(string, "")
-    permissions  = optional(list(string), [])
+    account_id                      = string
+    display_name                    = optional(string, "")
+    description                     = optional(string, "")
+    ksa_name                        = optional(string, "")
+    permissions                     = optional(list(string), [])
+    create_service_account          = optional(bool, true)
+    allow_self_act_as               = optional(bool)
+    github_wif_repositories         = optional(list(string), [])
+    github_wif_allowed_environments = optional(list(string), [])
+    impersonators                   = optional(list(string), [])
   }))
-  description = "List of service accounts, KSA names, and IAM permissions."
+  description = "List of service accounts, KSA names, IAM permissions, WIF bindings, and impersonators."
   default     = []
+}
+
+variable "wif_project_number" {
+  type        = string
+  description = "GCP project number hosting the shared GitHub Actions Workload Identity Pool (required when any SA sets github_wif_repositories)."
+  default     = ""
+}
+
+variable "wif_pool_id" {
+  type        = string
+  description = "Workload Identity Pool ID used for GitHub Actions OIDC WIF bindings."
+  default     = "shared-pool"
 }
 
 variable "default_location" {
@@ -149,7 +166,7 @@ variable "mlflow_integrations" {
   }
 }
 
-# --- Voxel 51 Cross-Project Raw Images Data Bridge Configuration ---
+# --- Voxel 51 / FiftyOne Integration Configuration ---
 
 variable "voxel_integration" {
   type = object({
@@ -157,8 +174,16 @@ variable "voxel_integration" {
     sa_email               = optional(string, "")
     raw_images_bucket_key  = optional(string, "raw-images")
     raw_images_bucket_name = optional(string, "")
+    mongodb_secret = optional(object({
+      mongodb_uri                    = string
+      secret_id                      = optional(string, "fiftyone-mongodb-uri")
+      ml_runner_sa_account_id        = optional(string, "ml-modeling-sa")
+      cluster_accessor_sa_account_id = optional(string, "sa-shared-gke-accessor")
+      labels                         = optional(map(string), {})
+    }), null)
   })
-  description = "Optional Voxel 51 cross-project raw-images GCS bucket IAM bridge configuration (disabled by default)."
+  description = "Optional Voxel 51 / FiftyOne integration configuration (raw-images GCS bucket IAM bridge and optional MongoDB URI secret; disabled by default)."
   default     = {}
   nullable    = false
+  sensitive   = true
 }

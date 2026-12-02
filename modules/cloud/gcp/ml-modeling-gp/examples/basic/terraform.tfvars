@@ -100,12 +100,15 @@ storage_buckets = {
 # }
 mlflow_integrations = {}
 
-# Voxel 51 cross-project raw-images GCS bucket bridge (disabled by default).
+# Voxel 51 / FiftyOne integration (raw-images GCS bucket bridge & optional MongoDB secret; disabled by default).
 # Example when enabled:
 # voxel_integration = {
 #   enabled                = true
 #   sa_email               = "sa-voxel@prj-ai-platform-hub.iam.gserviceaccount.com"
 #   raw_images_bucket_key  = "raw-images"
 #   raw_images_bucket_name = ""
+#   mongodb_secret = {
+#     mongodb_uri = "mongodb+srv://user:pass@cluster.example.net/fiftyone"
+#   }
 # }
 voxel_integration = {}
