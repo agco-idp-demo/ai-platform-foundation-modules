@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/compare/v0.2.0...v0.3.0) (2026-12-03)
+
+
+### Features
+
+* **ml-modeling-gp:** add Path 2b WIF, self actAs, impersonators, and FiftyOne secret ([#59](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/issues/59)) ([55346b0](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/commit/55346b04f64ce4002a29178d81b8a6c1d7da8362))
+
+
+### Bug Fixes
+
+* **ml-modeling-gp:** avoid Terraform 1.9-1.11 validation crash in var.service_accounts github_wif_repositories ([#64](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/issues/64)) ([e50e9ef](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/commit/e50e9efe61641a093e538a1ac2243f4784175927))
+
+
+### Documentation
+
+* **ml-modeling-gp:** update examples/basic/README.md for PR [#59](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/issues/59) inputs and outputs ([#65](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/issues/65)) ([60a4ffe](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/commit/60a4ffe35af3a7ff14467c7a5e10673e10d9d6d8))
+
 ## [0.2.0](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/compare/v0.1.0...v0.2.0) (2026-12-02)
 
 
