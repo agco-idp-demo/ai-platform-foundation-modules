@@ -1441,6 +1441,42 @@ run "reject_invalid_github_wif_repository_dot_segment" {
   ]
 }
 
+run "reject_invalid_github_wif_repository_without_slash" {
+  command = plan
+
+  variables {
+    wif_project_number = "123456789012"
+    service_accounts = [
+      {
+        account_id              = "ml-modeling-sa"
+        github_wif_repositories = ["invalid-no-slash"]
+      }
+    ]
+  }
+
+  expect_failures = [
+    var.service_accounts,
+  ]
+}
+
+run "reject_empty_and_null_github_wif_repository" {
+  command = plan
+
+  variables {
+    wif_project_number = "123456789012"
+    service_accounts = [
+      {
+        account_id              = "ml-modeling-sa"
+        github_wif_repositories = ["", null]
+      }
+    ]
+  }
+
+  expect_failures = [
+    var.service_accounts,
+  ]
+}
+
 run "reject_invalid_github_wif_allowed_environment" {
   command = plan
 

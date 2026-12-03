@@ -48,9 +48,13 @@ variable "service_accounts" {
   validation {
     condition = alltrue(flatten([
       for sa_config in var.service_accounts : [
-        for repo in coalesce(sa_config.github_wif_repositories, []) :
-        can(regex("^[a-zA-Z0-9]([a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?/[a-zA-Z0-9._-]+$", trimspace(repo))) &&
-        !contains([".", ".."], split("/", trimspace(repo))[1])
+        for repo in coalesce(sa_config.github_wif_repositories, []) : (
+          repo != null ? (
+            can(regex("^[a-zA-Z0-9]([a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?/[a-zA-Z0-9._-]+$", trimspace(repo)))
+            ? !contains([".", ".."], split("/", trimspace(repo))[1])
+            : false
+          ) : false
+        )
       ]
     ]))
     error_message = "Each entry in service_accounts[*].github_wif_repositories must have the format '<owner>/<repo>' with a valid GitHub owner and repository name."
@@ -60,7 +64,7 @@ variable "service_accounts" {
     condition = alltrue(flatten([
       for sa_config in var.service_accounts : [
         for env in coalesce(sa_config.github_wif_allowed_environments, []) :
-        can(regex("^[a-zA-Z0-9._-]{1,255}$", trimspace(env)))
+        env != null ? can(regex("^[a-zA-Z0-9._-]{1,255}$", trimspace(env))) : false
       ]
     ]))
     error_message = "Each entry in service_accounts[*].github_wif_allowed_environments must be a non-empty GitHub Environment name (alphanumeric, dots, hyphens, or underscores, max 255 chars)."
@@ -70,7 +74,7 @@ variable "service_accounts" {
     condition = alltrue(flatten([
       for sa_config in var.service_accounts : [
         for member in coalesce(sa_config.impersonators, []) :
-        can(regex("^(user|group|serviceAccount):[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", trimspace(member)))
+        member != null ? can(regex("^(user|group|serviceAccount):[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", trimspace(member))) : false
       ]
     ]))
     error_message = "Each entry in service_accounts[*].impersonators must be a valid IAM member principal (user:<email>, group:<email>, or serviceAccount:<email>)."
