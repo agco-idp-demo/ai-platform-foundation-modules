@@ -274,27 +274,22 @@ variable "storage_buckets" {
 
 variable "mlflow_integrations" {
   type = map(object({
-    central_sa_email               = string
-    tracking_uri                   = string
-    artifacts_bucket_key           = optional(string, "artifacts")
-    artifacts_bucket_name          = optional(string, "")
-    secret_id                      = optional(string, "mlflow-tracking-uri")
-    ml_runner_sa_account_id        = optional(string, "ml-modeling-sa")
-    cluster_accessor_sa_account_id = optional(string, "sa-shared-gke-accessor")
-    labels                         = optional(map(string), {})
+    central_sa_email        = string
+    artifacts_bucket_key    = optional(string, "artifacts")
+    artifacts_bucket_name   = optional(string, "")
+    ml_runner_sa_account_id = optional(string, "ml-modeling-sa")
   }))
-  description = "Map of Central MLflow integration configurations keyed by logical integration identifier (e.g., \"central\"). Configures cross-project model artifact bucket IAM for central_sa_email and ml_runner_sa_account_id, provisions the Secret Manager secret storing tracking_uri, and binds secretAccessor IAM for ml_runner_sa_account_id and cluster_accessor_sa_account_id (with automatic fallback from sa-shared-gke-accessor to sa-cluster-accessor). Defaults to an empty map."
+  description = "Map of Central MLflow integration configurations keyed by logical integration identifier (e.g., \"central\"). Configures cross-project model artifact bucket IAM for central_sa_email and ml_runner_sa_account_id. Defaults to an empty map."
   default     = {}
   nullable    = false
 
-  # Validate integration map keys and ensure each entry resolves to a valid, unique Secret Manager secret_id.
+  # Validate integration map keys.
   validation {
     condition = alltrue([
       for mlflow_key, mlflow_config in var.mlflow_integrations :
-      can(regex("^[a-z0-9][a-z0-9_-]{0,61}[a-z0-9]?$", mlflow_key)) &&
-      can(regex("^[a-zA-Z0-9_-]{1,255}$", mlflow_config.secret_id))
-    ]) && length(var.mlflow_integrations) == length(distinct([for mlflow_key, mlflow_config in var.mlflow_integrations : mlflow_config.secret_id]))
-    error_message = "Each mlflow_integrations key must be a valid lowercase identifier, and each secret_id must be a unique, valid Secret Manager secret ID (1-255 alphanumeric characters, hyphens, or underscores)."
+      can(regex("^[a-z0-9][a-z0-9_-]{0,61}[a-z0-9]?$", mlflow_key))
+    ])
+    error_message = "Each mlflow_integrations key must be a valid lowercase identifier."
   }
 
   # Validate central MLflow service account email format.
@@ -305,15 +300,6 @@ variable "mlflow_integrations" {
       !strcontains(trimspace(mlflow_config.central_sa_email), "..")
     ])
     error_message = "Each mlflow_integrations.central_sa_email must be a valid lowercase GCP service account email ending in .gserviceaccount.com."
-  }
-
-  # Validate central MLflow tracking URI format (HTTPS URL, valid hostname, optional TCP port 1-65535, no whitespace).
-  validation {
-    condition = alltrue([
-      for mlflow_key, mlflow_config in var.mlflow_integrations :
-      can(regex("^https://[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(/[^\\s]*)?$", trimspace(mlflow_config.tracking_uri)))
-    ])
-    error_message = "Each mlflow_integrations.tracking_uri must be a valid HTTPS URL (starting with https://, valid hostname, optional port 1-65535, and no whitespace)."
   }
 
   # Validate artifacts_bucket_key and optional artifacts_bucket_name against GCS bucket naming rules.
@@ -337,28 +323,13 @@ variable "mlflow_integrations" {
     error_message = "Each mlflow_integrations.artifacts_bucket_key and artifacts_bucket_name (when specified) must be valid GCS bucket names (3-63 lowercase letters, numbers, hyphens, underscores, or dots; no gs:// prefix; not containing '..', 'google', or 'g00gle', or starting with 'goog')."
   }
 
-  # Validate workload runner and cluster accessor service account IDs.
+  # Validate workload runner service account ID.
   validation {
     condition = alltrue([
       for mlflow_key, mlflow_config in var.mlflow_integrations :
-      can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", mlflow_config.ml_runner_sa_account_id)) &&
-      can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", mlflow_config.cluster_accessor_sa_account_id))
+      can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", mlflow_config.ml_runner_sa_account_id))
     ])
-    error_message = "Each mlflow_integrations.ml_runner_sa_account_id and cluster_accessor_sa_account_id must be a valid GCP service account ID (6-30 lowercase alphanumeric characters and hyphens)."
-  }
-
-  # Validate per-integration label formatting and ensure merged module + integration labels stay within GCP's 64-label limit.
-  validation {
-    condition = alltrue(flatten([
-      for mlflow_key, mlflow_config in var.mlflow_integrations : concat(
-        [length(merge(var.labels, mlflow_config.labels)) <= 64],
-        [
-          for label_key, label_value in mlflow_config.labels :
-          can(regex("^[a-z][a-z0-9_-]{0,62}$", label_key)) && can(regex("^[a-z0-9_-]{1,63}$", label_value))
-        ]
-      )
-    ]))
-    error_message = "Per-integration labels in mlflow_integrations must use valid non-empty GCP label keys and values (lowercase alphanumeric, hyphens, and underscores) and total merged labels per secret must not exceed 64."
+    error_message = "Each mlflow_integrations.ml_runner_sa_account_id must be a valid GCP service account ID (6-30 lowercase alphanumeric characters and hyphens)."
   }
 }
 
@@ -451,14 +422,6 @@ variable "voxel_integration" {
   validation {
     condition     = var.voxel_integration.mongodb_secret == null ? true : can(regex("^[a-zA-Z0-9_-]{1,255}$", var.voxel_integration.mongodb_secret.secret_id))
     error_message = "voxel_integration.mongodb_secret.secret_id must be a valid Secret Manager secret ID (1-255 alphanumeric characters, hyphens, or underscores)."
-  }
-
-  validation {
-    condition = var.voxel_integration.mongodb_secret == null ? true : !contains(
-      [for m in values(var.mlflow_integrations) : m.secret_id],
-      var.voxel_integration.mongodb_secret.secret_id
-    )
-    error_message = "voxel_integration.mongodb_secret.secret_id must not collide with any secret_id configured in mlflow_integrations."
   }
 
   validation {

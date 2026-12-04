@@ -57,9 +57,7 @@ This example demonstrates how to deploy the `ml-modeling-gp` module via `.tfvars
 | `bucket_self_links` | Map of logical bucket keys to GCS bucket self-links |
 | `staging_bucket_url` | GCS URL (`gs://<bucket_name>`) of the EU MLOps staging bucket (`eu-mlops-staging` or `staging`) when provisioned, else `null` |
 | `mlflow_artifact_roots` | Map of logical MLflow integration keys to GCS artifact root URIs (`gs://<bucket>/`) |
-| `mlflow_secret_ids` | Map of logical MLflow integration keys to Secret Manager secret resource IDs (`projects/<project>/secrets/<secret_id>`) |
 | `mlflow_artifact_root` | Primary GCS artifact root URI (`gs://<bucket>/`) for MLflow model artifacts when configured, else `null` |
-| `mlflow_secret_id` | Resource ID of the primary MLflow tracking URI secret in Secret Manager when provisioned, else `null` |
 | `voxel_bridge_configured` | `true` when the cross-project raw images bucket IAM binding for Voxel 51 is active, `false` otherwise |
 | `fiftyone_secret_id` | Resource ID of the FiftyOne MongoDB URI secret in Secret Manager (`projects/<project>/secrets/<secret_id>`) when provisioned, else `null` |
 

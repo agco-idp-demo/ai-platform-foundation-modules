@@ -89,13 +89,10 @@ storage_buckets = {
 # Example when enabled:
 # mlflow_integrations = {
 #   "central" = {
-#     central_sa_email               = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
-#     tracking_uri                   = "https://mlflow.platform.agco.internal"
-#     artifacts_bucket_key           = "artifacts"
-#     artifacts_bucket_name          = ""
-#     secret_id                      = "mlflow-tracking-uri"
-#     ml_runner_sa_account_id        = "ml-modeling-sa"
-#     cluster_accessor_sa_account_id = "sa-shared-gke-accessor"
+#     central_sa_email        = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
+#     artifacts_bucket_key    = "artifacts"
+#     artifacts_bucket_name   = ""
+#     ml_runner_sa_account_id = "ml-modeling-sa"
 #   }
 # }
 mlflow_integrations = {}

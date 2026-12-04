@@ -74,22 +74,9 @@ output "mlflow_artifact_roots" {
   }
 }
 
-output "mlflow_secret_ids" {
-  description = "Map of logical MLflow integration keys to Secret Manager secret resource IDs (projects/<project>/secrets/<secret_id>)."
-  value = {
-    for mlflow_key, mlflow_secret in google_secret_manager_secret.mlflow_uri :
-    mlflow_key => "projects/${mlflow_secret.project}/secrets/${mlflow_secret.secret_id}"
-  }
-}
-
 output "mlflow_artifact_root" {
   description = "The primary GCS artifact root URI (gs://<bucket>/) for MLflow model artifacts when an MLflow integration is configured and the artifacts bucket is available, else null."
   value       = local._primary_mlflow_key != null ? (local._resolved_mlflow_configs[local._primary_mlflow_key].has_artifacts_bucket ? "gs://${local._resolved_mlflow_configs[local._primary_mlflow_key].resolved_artifacts_bucket_name}/" : null) : null
-}
-
-output "mlflow_secret_id" {
-  description = "Resource ID of the primary MLflow tracking URI secret in Secret Manager (projects/<project>/secrets/<secret_id>) when provisioned, else null."
-  value       = local._primary_mlflow_key != null ? "projects/${google_secret_manager_secret.mlflow_uri[local._primary_mlflow_key].project}/secrets/${google_secret_manager_secret.mlflow_uri[local._primary_mlflow_key].secret_id}" : null
 }
 
 # --- Voxel 51 Cross-Project Raw Images Data Bridge Outputs ---

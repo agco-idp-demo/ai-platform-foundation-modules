@@ -97,26 +97,21 @@ variable "storage_buckets" {
 
 variable "mlflow_integrations" {
   type = map(object({
-    central_sa_email               = string
-    tracking_uri                   = string
-    artifacts_bucket_key           = optional(string, "artifacts")
-    artifacts_bucket_name          = optional(string, "")
-    secret_id                      = optional(string, "mlflow-tracking-uri")
-    ml_runner_sa_account_id        = optional(string, "ml-modeling-sa")
-    cluster_accessor_sa_account_id = optional(string, "sa-shared-gke-accessor")
-    labels                         = optional(map(string), {})
+    central_sa_email        = string
+    artifacts_bucket_key    = optional(string, "artifacts")
+    artifacts_bucket_name   = optional(string, "")
+    ml_runner_sa_account_id = optional(string, "ml-modeling-sa")
   }))
-  description = "Map of Central MLflow integration configurations keyed by logical integration identifier (e.g., \"central\"). Configures cross-project model artifact bucket IAM for central_sa_email and ml_runner_sa_account_id, provisions the Secret Manager secret storing tracking_uri, and binds secretAccessor IAM for ml_runner_sa_account_id and cluster_accessor_sa_account_id (with automatic fallback from sa-shared-gke-accessor to sa-cluster-accessor). Defaults to an empty map."
+  description = "Map of Central MLflow integration configurations keyed by logical integration identifier (e.g., \"central\"). Configures cross-project model artifact bucket IAM for central_sa_email and ml_runner_sa_account_id. Defaults to an empty map."
   default     = {}
   nullable    = false
 
   validation {
     condition = alltrue([
       for mlflow_key, mlflow_config in var.mlflow_integrations :
-      can(regex("^[a-z0-9][a-z0-9_-]{0,61}[a-z0-9]?$", mlflow_key)) &&
-      can(regex("^[a-zA-Z0-9_-]{1,255}$", mlflow_config.secret_id))
-    ]) && length(var.mlflow_integrations) == length(distinct([for mlflow_key, mlflow_config in var.mlflow_integrations : mlflow_config.secret_id]))
-    error_message = "Each mlflow_integrations key must be a valid lowercase identifier, and each secret_id must be a unique, valid Secret Manager secret ID (1-255 alphanumeric characters, hyphens, or underscores)."
+      can(regex("^[a-z0-9][a-z0-9_-]{0,61}[a-z0-9]?$", mlflow_key))
+    ])
+    error_message = "Each mlflow_integrations key must be a valid lowercase identifier."
   }
 
   validation {
@@ -126,14 +121,6 @@ variable "mlflow_integrations" {
       !strcontains(trimspace(mlflow_config.central_sa_email), "..")
     ])
     error_message = "Each mlflow_integrations.central_sa_email must be a valid lowercase GCP service account email ending in .gserviceaccount.com."
-  }
-
-  validation {
-    condition = alltrue([
-      for mlflow_key, mlflow_config in var.mlflow_integrations :
-      can(regex("^https://[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?(/[^\\s]*)?$", trimspace(mlflow_config.tracking_uri)))
-    ])
-    error_message = "Each mlflow_integrations.tracking_uri must be a valid HTTPS URL (starting with https://, valid hostname, optional port 1-65535, and no whitespace)."
   }
 
   validation {
@@ -159,10 +146,9 @@ variable "mlflow_integrations" {
   validation {
     condition = alltrue([
       for mlflow_key, mlflow_config in var.mlflow_integrations :
-      can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", mlflow_config.ml_runner_sa_account_id)) &&
-      can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", mlflow_config.cluster_accessor_sa_account_id))
+      can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", mlflow_config.ml_runner_sa_account_id))
     ])
-    error_message = "Each mlflow_integrations.ml_runner_sa_account_id and cluster_accessor_sa_account_id must be a valid GCP service account ID (6-30 lowercase alphanumeric characters and hyphens)."
+    error_message = "Each mlflow_integrations.ml_runner_sa_account_id must be a valid GCP service account ID (6-30 lowercase alphanumeric characters and hyphens)."
   }
 }
 

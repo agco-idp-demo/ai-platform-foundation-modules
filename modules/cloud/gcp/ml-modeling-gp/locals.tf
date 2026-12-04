@@ -105,16 +105,13 @@ locals {
     sa_key => local._gke_hub_enabled ? "serviceAccount:${trimspace(var.gke_hub_project_id)}.svc.id.goog[${local._resolved_tenant_namespace}/${sa_config.ksa_name}]" : null
   }
 
-  # Normalize and resolve per-integration references (target artifacts bucket,
-  # workload runner SA, and GKE cluster accessor SA) for each entry in var.mlflow_integrations.
+  # Normalize and resolve per-integration references (target artifacts bucket and
+  # workload runner SA) for each entry in var.mlflow_integrations.
   _resolved_mlflow_configs = {
     for mlflow_key, mlflow_config in var.mlflow_integrations : mlflow_key => {
-      # Pass through normalized configuration attributes and merge module + per-integration labels.
+      # Pass through normalized configuration attributes.
       central_sa_email     = trimspace(mlflow_config.central_sa_email)
-      tracking_uri         = trimspace(mlflow_config.tracking_uri)
-      secret_id            = mlflow_config.secret_id
       artifacts_bucket_key = mlflow_config.artifacts_bucket_key
-      labels               = merge(var.labels, mlflow_config.labels)
 
       # Resolve the target model artifacts bucket name from an explicit override if provided,
       # otherwise look up the bucket managed in storage.tf via artifacts_bucket_key.
@@ -126,17 +123,11 @@ locals {
       # Verify that the configured ML workload runner service account exists in var.service_accounts.
       has_ml_runner_sa = contains(keys(local._service_accounts_map), mlflow_config.ml_runner_sa_account_id)
       ml_runner_sa_id  = mlflow_config.ml_runner_sa_account_id
-
-      # Resolve the GKE cluster accessor service account ID, automatically falling back from
-      # the default "sa-shared-gke-accessor" to "sa-cluster-accessor" when the latter is used.
-      resolved_cluster_accessor_sa_id = contains(keys(local._service_accounts_map), mlflow_config.cluster_accessor_sa_account_id) ? mlflow_config.cluster_accessor_sa_account_id : (
-        mlflow_config.cluster_accessor_sa_account_id == "sa-shared-gke-accessor" && contains(keys(local._service_accounts_map), "sa-cluster-accessor") ? "sa-cluster-accessor" : mlflow_config.cluster_accessor_sa_account_id
-      )
     }
   }
 
-  # Select the first integration key alphabetically to populate the primary convenience outputs
-  # (mlflow_artifact_root and mlflow_secret_id) when at least one integration is configured.
+  # Select the first integration key alphabetically to populate the primary convenience output
+  # (mlflow_artifact_root) when at least one integration is configured.
   _primary_mlflow_key = length(keys(local._resolved_mlflow_configs)) > 0 ? sort(keys(local._resolved_mlflow_configs))[0] : null
 
   # Resolve Voxel 51 cross-project raw-images GCS bucket bridge inputs.

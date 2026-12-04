@@ -47,19 +47,9 @@ output "mlflow_artifact_roots" {
   value       = module.ml_tenant.mlflow_artifact_roots
 }
 
-output "mlflow_secret_ids" {
-  description = "Map of logical MLflow integration keys to Secret Manager secret resource IDs (projects/<project>/secrets/<secret_id>)."
-  value       = module.ml_tenant.mlflow_secret_ids
-}
-
 output "mlflow_artifact_root" {
   description = "The primary GCS artifact root URI (gs://<bucket>/) for MLflow model artifacts when an MLflow integration is configured and the artifacts bucket is available, else null."
   value       = module.ml_tenant.mlflow_artifact_root
-}
-
-output "mlflow_secret_id" {
-  description = "Resource ID of the primary MLflow tracking URI secret in Secret Manager (projects/<project>/secrets/<secret_id>) when provisioned, else null."
-  value       = module.ml_tenant.mlflow_secret_id
 }
 
 output "voxel_bridge_configured" {

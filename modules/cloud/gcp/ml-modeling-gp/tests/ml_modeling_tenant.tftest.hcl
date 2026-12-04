@@ -177,7 +177,7 @@ run "verify_ml_modeling_tenant_provisioning" {
   }
 
   assert {
-    condition     = length(google_storage_bucket_iam_member.central_mlflow_admin) == 0 && length(google_storage_bucket_iam_member.ml_runner_artifacts_admin) == 0 && length(google_secret_manager_secret.mlflow_uri) == 0 && length(output.mlflow_artifact_roots) == 0 && length(output.mlflow_secret_ids) == 0 && output.mlflow_artifact_root == null && output.mlflow_secret_id == null
+    condition     = length(google_storage_bucket_iam_member.central_mlflow_admin) == 0 && length(google_storage_bucket_iam_member.ml_runner_artifacts_admin) == 0 && length(output.mlflow_artifact_roots) == 0 && output.mlflow_artifact_root == null
     error_message = "MLflow resources and IAM bindings must not be planned by default when mlflow_integrations is empty."
   }
 
@@ -596,7 +596,7 @@ run "reject_lifecycle_rule_with_empty_condition" {
 
 # --- Central MLflow Server Integration & Model Artifact Storage Tests ---
 
-# Verify end-to-end MLflow bucket IAM bindings, Secret Manager resources, and outputs using default keys and SAs.
+# Verify end-to-end MLflow bucket IAM bindings and outputs using default keys and SAs (no Secret Manager secret created).
 run "verify_mlflow_full_integration" {
   command = plan
 
@@ -604,7 +604,6 @@ run "verify_mlflow_full_integration" {
     mlflow_integrations = {
       "central" = {
         central_sa_email = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
-        tracking_uri     = "https://mlflow.platform.agco.internal"
       }
     }
   }
@@ -620,33 +619,13 @@ run "verify_mlflow_full_integration" {
   }
 
   assert {
-    condition     = google_secret_manager_secret.mlflow_uri["central"].secret_id == "mlflow-tracking-uri" && google_secret_manager_secret.mlflow_uri["central"].project == "prj-ml-vision-test-dev" && length(google_secret_manager_secret.mlflow_uri["central"].replication[0].auto) == 1 && google_secret_manager_secret.mlflow_uri["central"].labels["cost_center"] == "ai-platform"
-    error_message = "mlflow-tracking-uri secret must be created in the tenant project with automatic replication and module labels."
-  }
-
-  assert {
-    condition     = nonsensitive(google_secret_manager_secret_version.mlflow_uri_version["central"].secret_data) == "https://mlflow.platform.agco.internal"
-    error_message = "mlflow-tracking-uri secret version must store tracking_uri."
-  }
-
-  assert {
-    condition     = google_secret_manager_secret_iam_member.mlflow_uri_ml_runner_accessor["central"].secret_id == "mlflow-tracking-uri" && google_secret_manager_secret_iam_member.mlflow_uri_ml_runner_accessor["central"].role == "roles/secretmanager.secretAccessor" && google_secret_manager_secret_iam_member.mlflow_uri_ml_runner_accessor["central"].member == "serviceAccount:ml-modeling-sa@prj-ml-vision-test-dev.iam.gserviceaccount.com"
-    error_message = "ml-modeling-sa must be granted roles/secretmanager.secretAccessor on mlflow-tracking-uri."
-  }
-
-  assert {
-    condition     = google_secret_manager_secret_iam_member.mlflow_uri_cluster_accessor["central"].secret_id == "mlflow-tracking-uri" && google_secret_manager_secret_iam_member.mlflow_uri_cluster_accessor["central"].role == "roles/secretmanager.secretAccessor" && google_secret_manager_secret_iam_member.mlflow_uri_cluster_accessor["central"].member == "serviceAccount:sa-shared-gke-accessor@prj-ml-vision-test-dev.iam.gserviceaccount.com"
-    error_message = "sa-shared-gke-accessor must be granted roles/secretmanager.secretAccessor on mlflow-tracking-uri."
-  }
-
-  assert {
-    condition     = output.mlflow_artifact_roots["central"] == "gs://prj-ml-vision-test-dev-artifacts/" && output.mlflow_secret_ids["central"] == "projects/prj-ml-vision-test-dev/secrets/mlflow-tracking-uri" && output.mlflow_artifact_root == "gs://prj-ml-vision-test-dev-artifacts/" && output.mlflow_secret_id == "projects/prj-ml-vision-test-dev/secrets/mlflow-tracking-uri"
-    error_message = "Outputs mlflow_artifact_roots, mlflow_secret_ids, mlflow_artifact_root, and mlflow_secret_id must resolve accurately when MLflow integration is configured."
+    condition     = output.mlflow_artifact_roots["central"] == "gs://prj-ml-vision-test-dev-artifacts/" && output.mlflow_artifact_root == "gs://prj-ml-vision-test-dev-artifacts/"
+    error_message = "Outputs mlflow_artifact_roots and mlflow_artifact_root must resolve accurately when MLflow integration is configured."
   }
 }
 
-# Verify custom bucket key, custom secret ID, custom service account IDs, and per-integration label merging.
-run "verify_mlflow_custom_keys_sas_and_labels" {
+# Verify custom bucket key and custom service account ID.
+run "verify_mlflow_custom_keys_and_sa" {
   command = plan
 
   variables {
@@ -658,23 +637,14 @@ run "verify_mlflow_custom_keys_sas_and_labels" {
     }
     service_accounts = [
       {
-        account_id = "sa-custom-accessor"
-      },
-      {
         account_id = "sa-custom-runner"
       }
     ]
     mlflow_integrations = {
       "custom" = {
-        central_sa_email               = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
-        tracking_uri                   = "https://mlflow.platform.agco.internal:5000/tracking"
-        artifacts_bucket_key           = "model-weights"
-        secret_id                      = "custom-mlflow-tracking-uri"
-        ml_runner_sa_account_id        = "sa-custom-runner"
-        cluster_accessor_sa_account_id = "sa-custom-accessor"
-        labels = {
-          component = "mlflow"
-        }
+        central_sa_email        = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
+        artifacts_bucket_key    = "model-weights"
+        ml_runner_sa_account_id = "sa-custom-runner"
       }
     }
   }
@@ -685,31 +655,18 @@ run "verify_mlflow_custom_keys_sas_and_labels" {
   }
 
   assert {
-    condition     = google_secret_manager_secret.mlflow_uri["custom"].secret_id == "custom-mlflow-tracking-uri" && google_secret_manager_secret.mlflow_uri["custom"].labels["component"] == "mlflow" && google_secret_manager_secret.mlflow_uri["custom"].labels["cost_center"] == "ai-platform"
-    error_message = "Custom secret_id and merged per-integration labels must be applied to google_secret_manager_secret.mlflow_uri."
-  }
-
-  assert {
-    condition     = google_secret_manager_secret_iam_member.mlflow_uri_ml_runner_accessor["custom"].member == "serviceAccount:sa-custom-runner@prj-ml-vision-test-dev.iam.gserviceaccount.com" && google_secret_manager_secret_iam_member.mlflow_uri_cluster_accessor["custom"].member == "serviceAccount:sa-custom-accessor@prj-ml-vision-test-dev.iam.gserviceaccount.com"
-    error_message = "Custom ml_runner_sa_account_id and cluster_accessor_sa_account_id must be granted secretAccessor on the custom secret."
-  }
-
-  assert {
-    condition     = output.mlflow_artifact_roots["custom"] == "gs://prj-ml-vision-test-dev-model-weights/" && output.mlflow_secret_ids["custom"] == "projects/prj-ml-vision-test-dev/secrets/custom-mlflow-tracking-uri" && output.mlflow_artifact_root == "gs://prj-ml-vision-test-dev-model-weights/" && output.mlflow_secret_id == "projects/prj-ml-vision-test-dev/secrets/custom-mlflow-tracking-uri"
-    error_message = "Outputs must reflect custom bucket and custom secret_id."
+    condition     = output.mlflow_artifact_roots["custom"] == "gs://prj-ml-vision-test-dev-model-weights/" && output.mlflow_artifact_root == "gs://prj-ml-vision-test-dev-model-weights/"
+    error_message = "Outputs must reflect custom bucket."
   }
 }
 
-# Verify explicit artifacts_bucket_name override (when storage_buckets is empty) and fallback to sa-cluster-accessor.
-run "verify_mlflow_bucket_name_override_and_cluster_accessor_fallback" {
+# Verify explicit artifacts_bucket_name override (when storage_buckets is empty).
+run "verify_mlflow_bucket_name_override" {
   command = plan
 
   variables {
     storage_buckets = {}
     service_accounts = [
-      {
-        account_id = "sa-cluster-accessor"
-      },
       {
         account_id = "ml-modeling-sa"
       }
@@ -717,7 +674,6 @@ run "verify_mlflow_bucket_name_override_and_cluster_accessor_fallback" {
     mlflow_integrations = {
       "central" = {
         central_sa_email      = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
-        tracking_uri          = "https://mlflow.platform.agco.internal:5000/tracking"
         artifacts_bucket_name = "prj-ml-vision-test-dev-model-artifacts"
       }
     }
@@ -726,11 +682,6 @@ run "verify_mlflow_bucket_name_override_and_cluster_accessor_fallback" {
   assert {
     condition     = google_storage_bucket_iam_member.central_mlflow_admin["central"].bucket == "prj-ml-vision-test-dev-model-artifacts" && google_storage_bucket_iam_member.ml_runner_artifacts_admin["central"].bucket == "prj-ml-vision-test-dev-model-artifacts" && output.mlflow_artifact_root == "gs://prj-ml-vision-test-dev-model-artifacts/"
     error_message = "Explicit artifacts_bucket_name override must be used for bucket IAM bindings and mlflow_artifact_root output."
-  }
-
-  assert {
-    condition     = google_secret_manager_secret_iam_member.mlflow_uri_cluster_accessor["central"].member == "serviceAccount:sa-cluster-accessor@prj-ml-vision-test-dev.iam.gserviceaccount.com"
-    error_message = "Cluster accessor secret IAM binding must support sa-cluster-accessor when sa-shared-gke-accessor is not present."
   }
 }
 
@@ -743,7 +694,6 @@ run "reject_mlflow_missing_artifacts_bucket" {
     mlflow_integrations = {
       "central" = {
         central_sa_email = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
-        tracking_uri     = "https://mlflow.platform.agco.internal"
       }
     }
   }
@@ -766,40 +716,16 @@ run "reject_mlflow_missing_ml_runner_sa" {
     mlflow_integrations = {
       "central" = {
         central_sa_email = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
-        tracking_uri     = "https://mlflow.platform.agco.internal"
       }
     }
   }
 
   expect_failures = [
     google_storage_bucket_iam_member.ml_runner_artifacts_admin["central"],
-    google_secret_manager_secret_iam_member.mlflow_uri_ml_runner_accessor["central"],
   ]
 }
 
-run "reject_mlflow_missing_cluster_accessor_sa" {
-  command = plan
-
-  variables {
-    service_accounts = [
-      {
-        account_id = "ml-modeling-sa"
-      }
-    ]
-    mlflow_integrations = {
-      "central" = {
-        central_sa_email = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
-        tracking_uri     = "https://mlflow.platform.agco.internal"
-      }
-    }
-  }
-
-  expect_failures = [
-    google_secret_manager_secret_iam_member.mlflow_uri_cluster_accessor["central"],
-  ]
-}
-
-# Input validation failure tests: ensure malformed emails, non-HTTPS/invalid URLs, and invalid bucket/SA identifiers are rejected.
+# Input validation failure tests: ensure malformed emails and invalid bucket/SA identifiers are rejected.
 run "reject_invalid_central_mlflow_sa_email" {
   command = plan
 
@@ -807,41 +733,6 @@ run "reject_invalid_central_mlflow_sa_email" {
     mlflow_integrations = {
       "central" = {
         central_sa_email = "not-a-gcp-service-account@example.com"
-        tracking_uri     = "https://mlflow.platform.agco.internal"
-      }
-    }
-  }
-
-  expect_failures = [
-    var.mlflow_integrations,
-  ]
-}
-
-run "reject_insecure_http_central_mlflow_tracking_uri" {
-  command = plan
-
-  variables {
-    mlflow_integrations = {
-      "central" = {
-        central_sa_email = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
-        tracking_uri     = "http://mlflow.platform.agco.internal"
-      }
-    }
-  }
-
-  expect_failures = [
-    var.mlflow_integrations,
-  ]
-}
-
-run "reject_whitespace_or_invalid_port_in_mlflow_tracking_uri" {
-  command = plan
-
-  variables {
-    mlflow_integrations = {
-      "central" = {
-        central_sa_email = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
-        tracking_uri     = "https://mlflow.platform.agco.internal:99999/invalid path"
       }
     }
   }
@@ -858,7 +749,6 @@ run "reject_invalid_artifacts_bucket_name" {
     mlflow_integrations = {
       "central" = {
         central_sa_email      = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
-        tracking_uri          = "https://mlflow.platform.agco.internal"
         artifacts_bucket_name = "gs://invalid-prefix-bucket"
       }
     }
@@ -876,7 +766,6 @@ run "reject_invalid_artifacts_bucket_key" {
     mlflow_integrations = {
       "central" = {
         central_sa_email     = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
-        tracking_uri         = "https://mlflow.platform.agco.internal"
         artifacts_bucket_key = "INVALID_UPPERCASE_KEY"
       }
     }
@@ -887,14 +776,13 @@ run "reject_invalid_artifacts_bucket_key" {
   ]
 }
 
-run "reject_invalid_mlflow_sa_account_ids" {
+run "reject_invalid_mlflow_sa_account_id" {
   command = plan
 
   variables {
     mlflow_integrations = {
       "central" = {
         central_sa_email        = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
-        tracking_uri            = "https://mlflow.platform.agco.internal"
         ml_runner_sa_account_id = "bad"
       }
     }
@@ -1177,14 +1065,13 @@ run "mlflow_integration_with_adopted_sa" {
     mlflow_integrations = {
       "central" = {
         central_sa_email = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
-        tracking_uri     = "https://mlflow.platform.example.internal"
       }
     }
   }
 
   assert {
-    condition     = google_storage_bucket_iam_member.ml_runner_artifacts_admin["central"].member == "serviceAccount:ml-modeling-sa@prj-ml-vision-test-dev.iam.gserviceaccount.com" && google_secret_manager_secret_iam_member.mlflow_uri_ml_runner_accessor["central"].member == "serviceAccount:ml-modeling-sa@prj-ml-vision-test-dev.iam.gserviceaccount.com"
-    error_message = "mlflow_integrations must bind adopted ml-modeling-sa cleanly for both bucket and secret IAM."
+    condition     = google_storage_bucket_iam_member.ml_runner_artifacts_admin["central"].member == "serviceAccount:ml-modeling-sa@prj-ml-vision-test-dev.iam.gserviceaccount.com"
+    error_message = "mlflow_integrations must bind adopted ml-modeling-sa cleanly for bucket IAM."
   }
 }
 
@@ -1339,7 +1226,6 @@ run "staging_bucket_url_and_ml_runner_fallbacks" {
     mlflow_integrations = {
       "central" = {
         central_sa_email        = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
-        tracking_uri            = "https://mlflow.platform.example.internal"
         ml_runner_sa_account_id = "sa-custom-ml-runner"
       }
     }
@@ -1536,30 +1422,6 @@ run "reject_non_mongodb_fiftyone_uri" {
     voxel_integration = {
       mongodb_secret = {
         mongodb_uri = "projects/prj-hub/secrets/fiftyone-uri/versions/latest"
-      }
-    }
-  }
-
-  expect_failures = [
-    var.voxel_integration,
-  ]
-}
-
-run "reject_fiftyone_secret_id_collision_with_mlflow" {
-  command = plan
-
-  variables {
-    mlflow_integrations = {
-      "central" = {
-        central_sa_email = "sa-mlflow-central@prj-ai-platform-hub.iam.gserviceaccount.com"
-        tracking_uri     = "https://mlflow.platform.example.internal"
-        secret_id        = "shared-secret-id"
-      }
-    }
-    voxel_integration = {
-      mongodb_secret = {
-        mongodb_uri = "mongodb+srv://fiftyone:secret@cluster.example.net/fiftyone"
-        secret_id   = "shared-secret-id"
       }
     }
   }
