@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/compare/v0.3.0...v0.3.1) (2026-12-04)
+
+
+### Code Refactoring
+
+* **gcp:** move agco modules under modules/cloud/gcp ([#66](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/issues/66)) ([1ac18e0](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/commit/1ac18e00646a66cff8336135685716525dfeb7c9))
+
 ## [0.3.0](https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules/compare/v0.2.0...v0.3.0) (2026-12-03)
 
 
