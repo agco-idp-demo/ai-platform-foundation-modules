@@ -7,13 +7,13 @@ GKE Gateway, where a `GCPBackendPolicy` refers to the policy by name.
 
 The policy must exist before the Gateway refers to it; GKE reports "The given security policy
 does not exist" otherwise. A runnable example is in
-[`docs/examples/agco/cloud_armor_policy`](../../../docs/examples/agco/cloud_armor_policy).
+[`docs/examples/cloud/gcp/cloud-armor-policy`](../../../../docs/examples/cloud/gcp/cloud-armor-policy).
 
 ## Usage
 
 ```hcl
 module "gateway_policy" {
-  source = "git::https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules.git//modules/agco/cloud_armor_policy?ref=<tag>"
+  source = "git::https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules.git//modules/cloud/gcp/cloud-armor-policy?ref=<tag>"
 
   project_id = "prj-t-ai-plt-mgmt-asig"
   name       = "ai-plt-mgmt-asi-test-public-gateway"

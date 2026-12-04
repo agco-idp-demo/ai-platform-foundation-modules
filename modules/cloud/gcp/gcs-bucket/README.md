@@ -6,7 +6,7 @@ Creates a Cloud Storage bucket on Google's
 
 The bucket resource comes from Google. The interface, a small fixed baseline and the IAM bindings
 are this module's own. A runnable example is in
-[`docs/examples/agco/gcs_bucket`](../../../docs/examples/agco/gcs_bucket).
+[`docs/examples/cloud/gcp/gcs-bucket`](../../../../docs/examples/cloud/gcp/gcs-bucket).
 
 ## What it sets
 
@@ -31,7 +31,7 @@ the bindings itself, keyed by role and member.
 
 ```hcl
 module "loki_chunks" {
-  source = "git::https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules.git//modules/agco/gcs_bucket?ref=<tag>"
+  source = "git::https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules.git//modules/cloud/gcp/gcs-bucket?ref=<tag>"
 
   project_id = "prj-t-ai-plt-mgmt-asig"
   name       = "agco-dt-aiplt-mgmt-tst-loki-chunks"

@@ -5,7 +5,7 @@ Reserves regional internal, regional external or global external IP addresses on
 (pinned to `5.1.0`).
 
 The address resources come from Google. The interface is this module's own. A runnable example is
-in [`docs/examples/agco/compute_address`](../../../docs/examples/agco/compute_address).
+in [`docs/examples/cloud/gcp/compute-address`](../../../../docs/examples/cloud/gcp/compute-address).
 
 ## Why one Google module instance per address
 
@@ -18,7 +18,7 @@ Google module once per entry, so each address is independent.
 
 ```hcl
 module "internal_addresses" {
-  source = "git::https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules.git//modules/agco/compute_address?ref=<tag>"
+  source = "git::https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules.git//modules/cloud/gcp/compute-address?ref=<tag>"
 
   project_id = "prj-t-ai-plt-mgmt-asig"
   subnetwork = "https://www.googleapis.com/compute/v1/projects/prj-t-svpc-s8xm/regions/europe-west3/subnetworks/agco-t-eu-west3-sb-01"

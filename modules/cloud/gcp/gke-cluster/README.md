@@ -9,7 +9,7 @@ Most settings are inputs; a small security and bootstrap baseline is fixed (see
 cluster (`agco-dt-aiplatform-tst-gke`), but callers should pass the values explicitly (from
 Terragrunt) so the deployed configuration can be read from the caller.
 
-A runnable example is in [`docs/examples/agco/gke_cluster`](../../../docs/examples/agco/gke_cluster).
+A runnable example is in [`docs/examples/cloud/gcp/gke-cluster`](../../../../docs/examples/cloud/gcp/gke-cluster).
 
 ## What it sets
 
@@ -37,7 +37,7 @@ on.
 
 ```hcl
 module "gke_cluster" {
-  source = "git::https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules.git//modules/agco/gke_cluster?ref=<tag>"
+  source = "git::https://github.com/AGCO-AI-Platform-Engineering/ai-platform-foundation-modules.git//modules/cloud/gcp/gke-cluster?ref=<tag>"
 
   project_id            = "prj-t-ai-plt-mgmt-asig"
   environment           = "tst"

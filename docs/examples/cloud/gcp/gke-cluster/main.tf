@@ -60,7 +60,7 @@ provider "google" {
 }
 
 module "gke_cluster" {
-  source = "../../../../modules/agco/gke_cluster"
+  source = "../../../../../modules/cloud/gcp/gke-cluster"
 
   project_id   = var.project_id
   region       = var.region

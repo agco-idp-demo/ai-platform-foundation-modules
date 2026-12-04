@@ -4,7 +4,7 @@ Creates Kubernetes `LoadBalancer` Services on a GKE internal passthrough Network
 on a reserved internal address. Used to let another cluster in the same VPC reach a workload.
 
 The address is an input, typically the output of a unit that reserves it (for example
-`agco/compute_address`), so it is never written in manifests.
+`cloud/gcp/compute-address`), so it is never written in manifests.
 
 ## Usage
 

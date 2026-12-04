@@ -25,7 +25,7 @@ variable "subnetwork" {
 }
 
 module "internal_addresses" {
-  source = "../../../../modules/agco/compute_address"
+  source = "../../../../../modules/cloud/gcp/compute-address"
 
   project_id = var.project_id
   subnetwork = var.subnetwork

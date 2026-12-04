@@ -22,7 +22,7 @@ variable "project_id" {
 }
 
 module "gateway_policy" {
-  source = "../../../../modules/agco/cloud_armor_policy"
+  source = "../../../../../modules/cloud/gcp/cloud-armor-policy"
 
   project_id = var.project_id
   name       = "public-gateway"

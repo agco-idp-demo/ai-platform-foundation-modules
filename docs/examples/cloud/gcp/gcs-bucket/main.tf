@@ -34,7 +34,7 @@ locals {
 }
 
 module "loki_chunks" {
-  source = "../../../../modules/agco/gcs_bucket"
+  source = "../../../../../modules/cloud/gcp/gcs-bucket"
 
   project_id = var.project_id
   name       = "${var.name_prefix}-loki-chunks"
@@ -49,7 +49,7 @@ module "loki_chunks" {
 }
 
 module "loki_ruler" {
-  source = "../../../../modules/agco/gcs_bucket"
+  source = "../../../../../modules/cloud/gcp/gcs-bucket"
 
   project_id = var.project_id
   name       = "${var.name_prefix}-loki-ruler"
